@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Coffee, LogOut, Menu, ShoppingBag, User2, X, LayoutDashboard } from "lucide-react";
 import { useAuthStore, isStaff } from "@/store/auth.store";
@@ -21,6 +21,24 @@ export function StoreHeader() {
   const logout = useAuthStore((s) => s.logout);
   const totalItems = useCartStore((s) => s.totalItems());
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const isHome = pathname === "/";
+  const isHeroTop = isHome && !scrolled;
+
+  useEffect(() => {
+    if (!isHome) return;
+
+    function handleScroll() {
+      setScrolled(window.scrollY > 24);
+    }
+
+    const frame = window.requestAnimationFrame(handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", handleScroll);
+    };
+  }, [isHome]);
 
   function handleLogout() {
     logout();
@@ -29,12 +47,32 @@ export function StoreHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-linea bg-crudo/95 backdrop-blur-sm">
-      <div className="dash-line absolute bottom-0 left-0 right-0" />
+    <header
+      className={cn(
+        "top-0 z-40 transition-colors duration-300",
+        isHome
+          ? cn(
+              "fixed left-0 right-0",
+              scrolled
+                ? "bg-white/18 shadow-[0_18px_55px_rgba(43,27,20,0.12),inset_0_1px_0_rgba(255,255,255,0.45)] backdrop-blur-2xl"
+                : "bg-transparent"
+            )
+          : "sticky border-b border-linea bg-crudo/95 backdrop-blur-sm"
+      )}
+    >
+      {!isHome && <div className="dash-line absolute bottom-0 left-0 right-0" />}
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Link href="/" className="flex items-center gap-2.5 shrink-0">
-          <Coffee className="h-6 w-6 text-tueste-oscuro" strokeWidth={2} />
-          <span className="font-display text-lg font-semibold tracking-tight text-espresso">
+        <Link
+          href="/"
+          className={cn(
+            "flex shrink-0 items-center gap-2.5 transition-colors",
+            isHeroTop
+              ? "text-white hover:text-tueste-oscuro lg:-translate-x-[68px]"
+              : cn("text-espresso hover:text-tueste-oscuro", isHome && "lg:-translate-x-[68px]")
+          )}
+        >
+          <Coffee className="h-6 w-6" strokeWidth={2} />
+          <span className="font-display text-lg font-semibold tracking-tight">
             Coffee Vibes
           </span>
         </Link>
@@ -45,8 +83,11 @@ export function StoreHeader() {
               key={link.href}
               href={link.href}
               className={cn(
-                "font-mono text-[12px] uppercase tracking-wider text-espresso/60 transition-colors hover:text-tueste-oscuro",
-                pathname === link.href && "text-tueste-oscuro"
+                "font-mono text-[12px] uppercase tracking-wider transition-colors",
+                isHeroTop
+                  ? "text-white/85 hover:text-tueste-oscuro"
+                  : "text-espresso/60 hover:text-tueste-oscuro",
+                pathname === link.href && (isHeroTop ? "text-white" : "text-tueste-oscuro")
               )}
             >
               {link.label}
@@ -56,8 +97,11 @@ export function StoreHeader() {
             <Link
               href="/admin"
               className={cn(
-                "flex items-center gap-1.5 font-mono text-[12px] uppercase tracking-wider text-oliva-oscuro transition-colors hover:text-oliva",
-                pathname.startsWith("/admin") && "text-oliva"
+                "flex items-center gap-1.5 font-mono text-[12px] uppercase tracking-wider transition-colors",
+                isHeroTop
+                  ? "text-white/85 hover:text-tueste-oscuro"
+                  : "text-oliva-oscuro hover:text-oliva",
+                pathname.startsWith("/admin") && (isHeroTop ? "text-white" : "text-oliva")
               )}
             >
               <LayoutDashboard className="h-3.5 w-3.5" />
@@ -66,10 +110,13 @@ export function StoreHeader() {
           )}
         </nav>
 
-        <div className="flex items-center gap-3">
+        <div className={cn("flex items-center gap-3", isHome && "lg:translate-x-[96px]")}>
           <Link
             href="/carrito"
-            className="relative flex h-10 w-10 items-center justify-center rounded-sm border border-linea-fuerte text-espresso transition-colors hover:border-tueste hover:text-tueste-oscuro"
+            className={cn(
+              "relative flex h-10 w-10 items-center justify-center transition-colors",
+              isHeroTop ? "text-white hover:text-tueste-oscuro" : "text-espresso hover:text-tueste-oscuro"
+            )}
             aria-label="Ver carrito"
           >
             <ShoppingBag className="h-[18px] w-[18px]" />
@@ -84,14 +131,20 @@ export function StoreHeader() {
             <div className="hidden items-center gap-2 sm:flex">
               <Link
                 href="/perfil"
-                className="flex h-10 items-center gap-2 rounded-sm border border-linea-fuerte px-3 text-sm text-espresso transition-colors hover:border-tueste"
+                className={cn(
+                  "flex h-10 items-center gap-2 text-sm transition-colors",
+                  isHeroTop ? "text-white hover:text-tueste-oscuro" : "text-espresso hover:text-tueste-oscuro"
+                )}
               >
                 <User2 className="h-4 w-4" />
                 <span className="max-w-[110px] truncate">{user.name || user.email}</span>
               </Link>
               <button
                 onClick={handleLogout}
-                className="flex h-10 w-10 items-center justify-center rounded-sm border border-linea-fuerte text-espresso/70 transition-colors hover:border-rojo-error hover:text-rojo-error"
+                className={cn(
+                  "flex h-10 w-10 items-center justify-center transition-colors",
+                  isHeroTop ? "text-white/85 hover:text-tueste-oscuro" : "text-espresso/70 hover:text-rojo-error"
+                )}
                 aria-label="Cerrar sesión"
               >
                 <LogOut className="h-4 w-4" />
@@ -100,14 +153,21 @@ export function StoreHeader() {
           ) : (
             <Link
               href="/login"
-              className="hidden h-10 items-center rounded-sm border border-tueste-oscuro bg-tueste-oscuro px-4 text-sm font-medium text-pergamino transition-colors hover:bg-tueste sm:flex"
+              className={cn(
+                "hidden h-10 w-10 items-center justify-center transition-colors sm:flex",
+                isHeroTop ? "text-white hover:text-tueste-oscuro" : "text-espresso hover:text-tueste-oscuro"
+              )}
+              aria-label="Ingresar"
             >
-              Ingresar
+              <User2 className="h-5 w-5" />
             </Link>
           )}
 
           <button
-            className="flex h-10 w-10 items-center justify-center rounded-sm border border-linea-fuerte md:hidden"
+            className={cn(
+              "flex h-10 w-10 items-center justify-center transition-colors md:hidden",
+              isHeroTop ? "text-white hover:text-tueste-oscuro" : "text-espresso hover:text-tueste-oscuro"
+            )}
             onClick={() => setMenuOpen((v) => !v)}
             aria-label="Abrir menú"
           >

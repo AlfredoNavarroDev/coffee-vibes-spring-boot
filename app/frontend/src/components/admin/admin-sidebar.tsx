@@ -2,15 +2,30 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Coffee, LayoutGrid, LogOut, Package, ShoppingCart, Tags, Store } from "lucide-react";
+import {
+  ClipboardList,
+  Coffee,
+  LayoutGrid,
+  LogOut,
+  Package,
+  ShoppingCart,
+  Store,
+  Tags,
+  Users,
+} from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
   { href: "/admin", label: "Resumen", icon: LayoutGrid },
   { href: "/admin/pedidos", label: "Pedidos", icon: ShoppingCart },
-  { href: "/admin/productos", label: "Productos", icon: Package },
   { href: "/admin/categorias", label: "Categorías", icon: Tags },
+  { href: "/admin/productos", label: "Productos", icon: Package },
+];
+
+const ADMIN_ONLY_LINKS = [
+  { href: "/admin/usuarios", label: "Usuarios", icon: Users },
+  { href: "/admin/bitacora", label: "Bitácora", icon: ClipboardList },
 ];
 
 export function AdminSidebar() {
@@ -24,8 +39,10 @@ export function AdminSidebar() {
     router.push("/");
   }
 
+  const links = user?.role === "ADMIN" ? [...LINKS, ...ADMIN_ONLY_LINKS] : LINKS;
+
   return (
-    <aside className="hidden w-60 shrink-0 flex-col border-r border-linea bg-pergamino px-5 py-7 md:flex">
+    <aside className="glass-panel hidden w-60 shrink-0 flex-col border-r border-white/45 px-5 py-7 md:flex">
       <Link href="/admin" className="flex items-center gap-2.5">
         <Coffee className="h-6 w-6 text-tueste-oscuro" />
         <div>
@@ -37,7 +54,7 @@ export function AdminSidebar() {
       </Link>
 
       <nav className="mt-9 flex flex-col gap-1">
-        {LINKS.map((link) => {
+        {links.map((link) => {
           const active =
             link.href === "/admin" ? pathname === "/admin" : pathname.startsWith(link.href);
           return (

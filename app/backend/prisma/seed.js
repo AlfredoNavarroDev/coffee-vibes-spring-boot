@@ -52,6 +52,18 @@ async function main() {
     },
   });
 
+  const secondCustomer = await prisma.user.upsert({
+    where: { email: "ana@test.com" },
+    update: {},
+    create: {
+      email: "ana@test.com",
+      name: "Ana Ramos",
+      password: customerPassword,
+      role: "CUSTOMER",
+      phone: "999888777",
+    },
+  });
+
   const categoriesData = [
     { name: "Cafe en Grano", slug: "cafe-en-grano" },
     { name: "Cafe Molido", slug: "cafe-molido" },
@@ -214,10 +226,186 @@ async function main() {
     }
   }
 
+  async function ensureAddress(user, data) {
+    const existing = await prisma.address.findFirst({
+      where: { userId: user.id, street: data.street, city: data.city },
+    });
+
+    if (existing) return existing;
+
+    return prisma.address.create({
+      data: {
+        userId: user.id,
+        street: data.street,
+        city: data.city,
+        reference: data.reference,
+        isDefault: data.isDefault || false,
+      },
+    });
+  }
+
+  const customerAddress = await ensureAddress(customer, {
+    street: "Av. Los Aromas 123",
+    city: "Lima",
+    reference: "Frente al parque central",
+    isDefault: true,
+  });
+
+  const secondCustomerAddress = await ensureAddress(secondCustomer, {
+    street: "Jr. Cafetales 456",
+    city: "Lima",
+    reference: "Piso 3",
+    isDefault: true,
+  });
+
+  const products = await prisma.product.findMany({
+    include: { sizes: true, modifiers: true },
+    orderBy: { id: "asc" },
+  });
+
+  const productByName = new Map(products.map((product) => [product.name, product]));
+
+  async function createSeedOrder({ user, address, status, deliveryType, notes, lines, createdAt }) {
+    const existing = await prisma.order.findFirst({
+      where: { userId: user.id, notes },
+    });
+
+    if (existing) return existing;
+
+    let subtotal = 0;
+    const items = [];
+
+    for (const line of lines) {
+      const product = productByName.get(line.productName);
+      if (!product) {
+        throw new Error(`Producto requerido para seed no encontrado: ${line.productName}`);
+      }
+
+      const productSize = line.size
+        ? product.sizes.find((size) => size.size === line.size)
+        : null;
+
+      const unitPrice = productSize ? Number(productSize.price) : Number(product.basePrice);
+      const selectedModifiers = (line.modifierNames || []).map((name) => {
+        const modifier = product.modifiers.find((m) => m.name === name);
+        if (!modifier) {
+          throw new Error(`Modificador requerido para seed no encontrado: ${name}`);
+        }
+        return modifier;
+      });
+
+      const modifiersTotal = selectedModifiers.reduce(
+        (sum, modifier) => sum + Number(modifier.extraPrice),
+        0
+      );
+      const totalPrice = (unitPrice + modifiersTotal) * line.quantity;
+      subtotal += totalPrice;
+
+      const itemData = {
+        productId: product.id,
+        productSizeId: productSize ? productSize.id : null,
+        quantity: line.quantity,
+        unitPrice,
+        totalPrice,
+      };
+
+      if (selectedModifiers.length > 0) {
+        itemData.modifiers = {
+          create: selectedModifiers.map((modifier) => ({
+            modifierId: modifier.id,
+            extraPrice: modifier.extraPrice,
+          })),
+        };
+      }
+
+      items.push(itemData);
+    }
+
+    const deliveryFee = deliveryType === "DELIVERY" ? 5.0 : 0;
+    const total = subtotal + deliveryFee;
+
+    return prisma.order.create({
+      data: {
+        userId: user.id,
+        addressId: deliveryType === "DELIVERY" ? address.id : null,
+        deliveryType,
+        status,
+        subtotal,
+        deliveryFee,
+        total,
+        notes,
+        createdAt,
+        updatedAt: createdAt,
+        items: { create: items },
+        payment: ["PAID", "PREPARING", "READY", "DELIVERED"].includes(status)
+          ? {
+              create: {
+                status: "APPROVED",
+                amount: total,
+                mpPaymentId: `seed-${user.id}-${createdAt.getTime()}`,
+                mpPreferenceId: `pref-seed-${user.id}-${createdAt.getTime()}`,
+                createdAt,
+                updatedAt: createdAt,
+              },
+            }
+          : undefined,
+      },
+    });
+  }
+
+  await createSeedOrder({
+    user: customer,
+    address: customerAddress,
+    status: "DELIVERED",
+    deliveryType: "DELIVERY",
+    notes: "Seed: pedido entregado con café en grano y latte",
+    createdAt: new Date("2026-06-27T15:30:00.000Z"),
+    lines: [
+      { productName: "Cafe Arábica Peruano", quantity: 1 },
+      {
+        productName: "Cafe Latte",
+        quantity: 2,
+        size: "MEDIUM",
+        modifierNames: ["Shot extra de espresso"],
+      },
+    ],
+  });
+
+  await createSeedOrder({
+    user: customer,
+    address: customerAddress,
+    status: "PREPARING",
+    deliveryType: "LOCAL",
+    notes: "Seed: recojo en tienda con cold brew",
+    createdAt: new Date("2026-07-01T18:10:00.000Z"),
+    lines: [
+      {
+        productName: "Cold Brew",
+        quantity: 2,
+        size: "LARGE",
+        modifierNames: ["Crema batida"],
+      },
+    ],
+  });
+
+  await createSeedOrder({
+    user: secondCustomer,
+    address: secondCustomerAddress,
+    status: "PENDING",
+    deliveryType: "DELIVERY",
+    notes: "Seed: pedido pendiente de pago",
+    createdAt: new Date("2026-07-03T14:45:00.000Z"),
+    lines: [
+      { productName: "Prensa Francesa", quantity: 1 },
+      { productName: "Cafe Molido Clasico", quantity: 2 },
+    ],
+  });
+
   console.log("Seed completed successfully");
   console.log("  Admin: admin@coffeevibes.com / admin123");
   console.log("  Owner: owner@coffeevibes.com / owner123");
   console.log("  Customer: cliente@test.com / test123");
+  console.log("  Customer: ana@test.com / test123");
 }
 
 main()

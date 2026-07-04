@@ -5,9 +5,9 @@ import { AdminMobileNav } from "@/components/admin/admin-mobile-nav";
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <RouteGuard allow={["OWNER", "ADMIN"]}>
-      <div className="flex min-h-screen bg-crudo">
+      <div className="admin-ambient-bg flex min-h-screen">
         <AdminSidebar />
-        <div className="flex-1">
+        <div className="relative z-10 flex-1">
           <AdminMobileNav />
           <main className="px-5 py-8 sm:px-8 lg:px-10">
             <div className="mx-auto max-w-5xl">{children}</div>

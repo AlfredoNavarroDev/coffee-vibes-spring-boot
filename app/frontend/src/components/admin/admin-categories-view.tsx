@@ -77,7 +77,7 @@ export function AdminCategoriesView() {
           categories.map((cat) => (
             <div
               key={cat.id}
-              className="flex items-center justify-between gap-3 rounded-sm border border-linea bg-pergamino p-3.5"
+              className="glass-card flex items-center justify-between gap-3 rounded-sm p-3.5"
             >
               {editingId === cat.id ? (
                 <>

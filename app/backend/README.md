@@ -240,6 +240,7 @@ Variables necesarias:
 
 ```bash
 npm run db:migrate
+npx prisma generate
 ```
 
 ### 4. Iniciar servidor

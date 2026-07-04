@@ -32,8 +32,7 @@ router.post(
 router.post(
   "/google",
   [
-    body("email").isEmail().withMessage("Email inválido"),
-    body("googleId").notEmpty().withMessage("Google ID requerido"),
+    body("credential").notEmpty().withMessage("Credential de Google requerido"),
     validate,
   ],
   authController.googleAuth
