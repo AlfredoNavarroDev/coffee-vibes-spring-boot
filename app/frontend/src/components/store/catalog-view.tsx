@@ -57,17 +57,17 @@ export function CatalogView() {
   return (
     <div>
       {/* Filtros */}
-      <div className="mb-6 flex flex-col gap-4 border-b border-linea pb-6">
-        <div className="flex flex-wrap gap-2">
+      <div className="mb-10 flex flex-col items-center gap-4">
+        <div className="flex max-w-full flex-wrap justify-center gap-3 rounded-[32px] bg-white/35 p-2 shadow-[0_18px_45px_rgba(43,27,20,0.06),inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-xl">
           {PRODUCT_TYPES.map((t) => (
             <button
               key={t.value}
               onClick={() => setParam("productType", t.value || null)}
               className={cn(
-                "rounded-full border px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-wider transition-colors",
+                "rounded-full border px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.2em] transition-all duration-300 ease-out hover:scale-[1.04] active:scale-[0.96]",
                 productType === t.value
-                  ? "border-tueste-oscuro bg-tueste-oscuro text-pergamino"
-                  : "border-linea-fuerte text-espresso/60 hover:border-tueste"
+                  ? "border-tueste-oscuro bg-tueste-oscuro text-pergamino shadow-[0_12px_28px_rgba(74,40,24,0.25)]"
+                  : "border-tueste/25 bg-pergamino/70 text-espresso/58 hover:border-tueste hover:bg-white hover:text-tueste-oscuro"
               )}
             >
               {t.label}
@@ -76,14 +76,14 @@ export function CatalogView() {
         </div>
 
         {categories && categories.length > 0 && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex max-w-5xl flex-wrap justify-center gap-3">
             <button
               onClick={() => setParam("categoryId", null)}
               className={cn(
-                "rounded-sm border px-3 py-1.5 text-xs transition-colors",
+                "rounded-2xl border px-5 py-2.5 text-sm transition-all duration-300 ease-out hover:scale-[1.03] active:scale-[0.97]",
                 !categoryId
-                  ? "border-oliva bg-oliva/10 text-oliva-oscuro"
-                  : "border-linea text-espresso/55 hover:border-oliva"
+                  ? "border-tueste bg-tueste/10 text-tueste-oscuro shadow-[0_10px_24px_rgba(43,27,20,0.08)]"
+                  : "border-tueste/20 bg-pergamino/70 text-espresso/55 hover:border-tueste hover:bg-white hover:text-espresso"
               )}
             >
               Todas las categorías
@@ -93,10 +93,10 @@ export function CatalogView() {
                 key={cat.id}
                 onClick={() => setParam("categoryId", String(cat.id))}
                 className={cn(
-                  "rounded-sm border px-3 py-1.5 text-xs transition-colors",
+                  "rounded-2xl border px-5 py-2.5 text-sm transition-all duration-300 ease-out hover:scale-[1.03] active:scale-[0.97]",
                   categoryId === String(cat.id)
-                    ? "border-oliva bg-oliva/10 text-oliva-oscuro"
-                    : "border-linea text-espresso/55 hover:border-oliva"
+                    ? "border-tueste bg-tueste/10 text-tueste-oscuro shadow-[0_10px_24px_rgba(43,27,20,0.08)]"
+                    : "border-tueste/20 bg-pergamino/70 text-espresso/55 hover:border-tueste hover:bg-white hover:text-espresso"
                 )}
               >
                 {cat.name}

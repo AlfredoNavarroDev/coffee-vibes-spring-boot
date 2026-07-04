@@ -9,14 +9,14 @@ export const metadata = {
 export default function StorePage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="mb-8">
+      <div className="mx-auto mb-10 max-w-3xl text-center">
         <p className="font-mono text-[11px] uppercase tracking-wider text-tueste">
           Catálogo
         </p>
-        <h1 className="mt-1 font-display text-3xl font-medium tracking-tight text-espresso sm:text-4xl">
+        <h1 className="mt-2 font-display text-3xl font-medium tracking-tight text-espresso sm:text-5xl">
           Todo lo que tostamos
         </h1>
-        <p className="mt-2 max-w-lg text-sm text-espresso/60">
+        <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-espresso/60">
           Grano, molido, bebidas preparadas y accesorios. Filtra por categoría
           para encontrar tu próxima taza.
         </p>

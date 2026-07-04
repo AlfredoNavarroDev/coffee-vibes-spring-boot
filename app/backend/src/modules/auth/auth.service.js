@@ -1,8 +1,11 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const { OAuth2Client } = require("google-auth-library");
 const env = require("../../config/env");
 const AppError = require("../../shared/utils/app-error");
 const authRepository = require("./auth.repository");
+
+const googleClient = new OAuth2Client(env.googleClientId);
 
 const generateToken = (user) => {
   return jwt.sign(
@@ -44,7 +47,35 @@ const login = async ({ email, password }) => {
   return { token, user: { id: user.id, email: user.email, name: user.name, role: user.role } };
 };
 
-const googleAuth = async ({ email, name, googleId }) => {
+const verifyGoogleCredential = async (credential) => {
+  if (!env.googleClientId) {
+    throw new AppError(500, "GOOGLE_AUTH_NOT_CONFIGURED", "Google Login no está configurado");
+  }
+
+  try {
+    const ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: env.googleClientId,
+    });
+    const payload = ticket.getPayload();
+
+    if (!payload?.sub || !payload.email || !payload.email_verified) {
+      throw new AppError(401, "INVALID_GOOGLE_TOKEN", "Token de Google inválido");
+    }
+
+    return {
+      googleId: payload.sub,
+      email: payload.email,
+      name: payload.name || payload.email.split("@")[0],
+    };
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    throw new AppError(401, "INVALID_GOOGLE_TOKEN", "No se pudo verificar Google Login");
+  }
+};
+
+const googleAuth = async ({ credential }) => {
+  const { email, name, googleId } = await verifyGoogleCredential(credential);
   let user = await authRepository.findByGoogleId(googleId);
 
   if (!user) {

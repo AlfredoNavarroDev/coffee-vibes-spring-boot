@@ -3,18 +3,17 @@
 import Link from "next/link";
 import { useAsyncData } from "@/hooks/use-async-data";
 import { categoriesApi } from "@/services/catalog.service";
-import { Layers } from "lucide-react";
 
 export function CategoryStrip() {
   const { data, loading } = useAsyncData(() => categoriesApi.list(), []);
 
   if (loading) {
     return (
-      <div className="flex gap-3 overflow-x-auto pb-2">
+      <div className="mx-auto grid max-w-5xl grid-cols-2 justify-center gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {Array.from({ length: 5 }).map((_, i) => (
           <div
             key={i}
-            className="h-24 w-40 shrink-0 animate-pulse rounded-sm bg-pergamino-2"
+            className="h-40 animate-pulse rounded-[28px] border border-tueste/25 bg-pergamino-2"
           />
         ))}
       </div>
@@ -24,19 +23,22 @@ export function CategoryStrip() {
   if (!data || data.length === 0) return null;
 
   return (
-    <div className="flex gap-3 overflow-x-auto pb-2">
+    <div className="mx-auto grid max-w-5xl grid-cols-2 justify-center gap-4 sm:grid-cols-3 lg:grid-cols-5">
       {data.map((cat) => (
         <Link
           key={cat.id}
           href={`/tienda?categoryId=${cat.id}`}
-          className="group flex h-24 w-40 shrink-0 flex-col justify-between rounded-sm border border-linea bg-pergamino p-4 transition-colors hover:border-tueste"
+          className="group relative flex h-40 flex-col items-center justify-center overflow-hidden rounded-[28px] border border-tueste/35 bg-[#f2f1ef] px-4 text-center shadow-[0_18px_45px_rgba(43,27,20,0.06)] transition-all duration-300 ease-out hover:scale-[1.04] hover:border-tueste hover:bg-[#f8f5ef] hover:shadow-[0_24px_60px_rgba(43,27,20,0.12)] active:scale-[0.98]"
         >
-          <Layers className="h-4 w-4 text-tueste/60 transition-colors group-hover:text-tueste" />
-          <div>
-            <p className="font-display text-sm font-medium leading-tight text-espresso">
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-[url('/images/coffee-beans-border.png')] bg-[length:175%_auto] bg-bottom bg-no-repeat"
+            aria-hidden="true"
+          />
+          <div className="relative flex min-h-20 flex-col items-center justify-center">
+            <p className="font-display text-base font-semibold leading-tight text-espresso drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)]">
               {cat.name}
             </p>
-            <p className="font-mono text-[10px] text-espresso/40">
+            <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-espresso/40">
               {cat.products?.length ?? 0} productos
             </p>
           </div>

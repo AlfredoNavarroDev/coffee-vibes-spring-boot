@@ -12,10 +12,8 @@ export interface LoginPayload {
   password: string;
 }
 
-export interface GoogleAuthPayload {
-  email: string;
-  name: string;
-  googleId: string;
+export interface GoogleLoginPayload {
+  credential: string;
 }
 
 export const authApi = {
@@ -35,7 +33,7 @@ export const authApi = {
     return data.data;
   },
 
-  async googleAuth(payload: GoogleAuthPayload) {
+  async googleLogin(payload: GoogleLoginPayload) {
     const { data } = await api.post<ApiSuccess<AuthResponse>>(
       "/auth/google",
       payload
