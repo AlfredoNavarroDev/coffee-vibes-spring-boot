@@ -13,13 +13,11 @@ async function main() {
   console.log("Conectado.");
 
   const hash = await bcrypt.hash("test123", 10);
-  const ownerHash = await bcrypt.hash("owner123", 10);
   const adminHash = await bcrypt.hash("admin123", 10);
 
   // Insertar usuarios si no existen
   const users = [
     { email: "cliente@test.com", name: "Cliente Test", password: hash, role: "CUSTOMER" },
-    { email: "owner@coffeevibes.com", name: "Dueno Coffee Vibes", password: ownerHash, role: "OWNER" },
     { email: "admin@coffeevibes.com", name: "Admin Coffee Vibes", password: adminHash, role: "ADMIN" },
   ];
 
