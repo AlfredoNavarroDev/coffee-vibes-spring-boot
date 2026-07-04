@@ -57,6 +57,22 @@ body {
   background: var(--crudo);
   color: var(--espresso);
   font-family: var(--font-body);
+  font-style: normal;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  font-style: normal;
+}
+
+em,
+i,
+cite,
+address {
+  font-style: normal;
 }
 
 /* Textura sutil de papel — muy tenue */
@@ -85,8 +101,72 @@ body {
 .seal-spin {
   animation: spin-slow 28s linear infinite;
 }
+
+@keyframes admin-ambient-shift {
+  0% {
+    background-position: 0% 0%, 100% 0%, 50% 100%;
+  }
+  50% {
+    background-position: 18% 12%, 82% 18%, 45% 82%;
+  }
+  100% {
+    background-position: 0% 0%, 100% 0%, 50% 100%;
+  }
+}
+
+.admin-ambient-bg {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 12% 16%, rgba(201, 138, 58, 0.22), transparent 28rem),
+    radial-gradient(circle at 86% 10%, rgba(107, 122, 79, 0.24), transparent 24rem),
+    radial-gradient(circle at 48% 92%, rgba(140, 74, 47, 0.18), transparent 26rem),
+    var(--crudo);
+  background-size: 130% 130%, 120% 120%, 140% 140%, auto;
+  animation: admin-ambient-shift 18s ease-in-out infinite;
+}
+
+.admin-ambient-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.24), transparent 34%),
+    radial-gradient(circle at 1px 1px, rgba(43, 27, 20, 0.04) 1px, transparent 0);
+  background-size: auto, 18px 18px;
+  mix-blend-mode: soft-light;
+}
+
+.glass-panel {
+  background:
+    linear-gradient(145deg, rgba(251, 248, 242, 0.72), rgba(241, 233, 218, 0.42)),
+    rgba(251, 248, 242, 0.54);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 18px 48px rgba(43, 27, 20, 0.08);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+}
+
+.glass-card {
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  background:
+    linear-gradient(160deg, rgba(251, 248, 242, 0.78), rgba(251, 248, 242, 0.36)),
+    rgba(251, 248, 242, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 12px 34px rgba(43, 27, 20, 0.07);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .seal-spin {
+    animation: none;
+  }
+
+  .admin-ambient-bg {
     animation: none;
   }
 }

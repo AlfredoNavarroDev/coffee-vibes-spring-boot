@@ -24,6 +24,8 @@ const categoryRoutes = require("./modules/catalog/category.routes");
 const addressRoutes = require("./modules/addresses/address.routes");
 const orderRoutes = require("./modules/orders/order.routes");
 const paymentRoutes = require("./modules/payments/payment.routes");
+const userRoutes = require("./modules/users/user.routes");
+const platformNoteRoutes = require("./modules/platform-notes/platform-note.routes");
 
 app.use("/api/auth", authRoutes);
 app.use("/api/products", catalogRoutes);
@@ -31,10 +33,11 @@ app.use("/api/categories", categoryRoutes);
 app.use("/api/addresses", addressRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/platform-notes", platformNoteRoutes);
 
 
 app.use(errorHandler);
 
 module.exports = app;
-
 

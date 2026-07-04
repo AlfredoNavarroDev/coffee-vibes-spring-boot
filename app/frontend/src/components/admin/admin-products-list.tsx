@@ -66,10 +66,10 @@ export function AdminProductsList() {
   }
 
   return (
-    <div className="overflow-x-auto rounded-sm border border-linea">
+    <div className="glass-panel overflow-x-auto rounded-sm border border-white/50">
       <table className="w-full min-w-[720px] text-sm">
         <thead>
-          <tr className="border-b border-linea bg-pergamino-2 text-left">
+          <tr className="border-b border-white/45 bg-pergamino-2/70 text-left">
             <th className="px-4 py-3 font-mono text-[10px] uppercase tracking-wider text-espresso/50">
               Producto
             </th>
@@ -90,7 +90,7 @@ export function AdminProductsList() {
             const editValue = stockEdits[product.id] ?? String(product.stock);
             const dirty = editValue !== String(product.stock);
             return (
-              <tr key={product.id} className="border-b border-linea bg-pergamino">
+              <tr key={product.id} className="border-b border-white/45 bg-pergamino/55">
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-3">
                     <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-sm bg-pergamino-2">

@@ -92,7 +92,7 @@ export function AdminDashboard() {
           <Link
             key={order.id}
             href={`/admin/pedidos/${order.id}`}
-            className="flex items-center justify-between gap-3 rounded-sm border border-linea bg-pergamino p-3.5 transition-colors hover:border-tueste"
+            className="glass-card flex items-center justify-between gap-3 rounded-sm p-3.5 transition-colors hover:border-tueste"
           >
             <div>
               <p className="text-sm font-medium text-espresso">
@@ -129,7 +129,7 @@ function StatCard({
   accent: string;
 }) {
   return (
-    <div className="rounded-sm border border-linea bg-pergamino p-4">
+    <div className="glass-card rounded-sm p-4">
       <Icon className={`h-4 w-4 ${accent}`} />
       <p className="mt-3 font-display text-xl font-semibold text-espresso">{value}</p>
       <p className="font-mono text-[10px] uppercase tracking-wide text-espresso/45">

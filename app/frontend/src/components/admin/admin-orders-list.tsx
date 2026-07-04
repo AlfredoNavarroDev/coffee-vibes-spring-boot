@@ -65,7 +65,7 @@ export function AdminOrdersList() {
             <Link
               key={order.id}
               href={`/admin/pedidos/${order.id}`}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-linea bg-pergamino p-3.5 transition-colors hover:border-tueste"
+              className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-sm p-3.5 transition-colors hover:border-tueste"
             >
               <div>
                 <p className="text-sm font-medium text-espresso">
