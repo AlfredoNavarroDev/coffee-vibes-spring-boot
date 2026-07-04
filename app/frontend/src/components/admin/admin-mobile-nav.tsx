@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, LayoutGrid, Package, ShoppingCart, Tags, Users } from "lucide-react";
+import { LayoutGrid, Package, ShoppingCart, Tags, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
 
@@ -15,7 +15,6 @@ const LINKS = [
 
 const ADMIN_ONLY_LINKS = [
   { href: "/admin/usuarios", label: "Usuarios", icon: Users },
-  { href: "/admin/bitacora", label: "Bitácora", icon: ClipboardList },
 ];
 
 export function AdminMobileNav() {

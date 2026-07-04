@@ -206,7 +206,6 @@ export function LoginForm() {
         </p>
         <ul className="mt-1.5 grid gap-1 text-xs text-espresso/58">
           <li>cliente@test.com / test123</li>
-          <li>owner@coffeevibes.com / owner123</li>
           <li>admin@coffeevibes.com / admin123</li>
         </ul>
       </div>

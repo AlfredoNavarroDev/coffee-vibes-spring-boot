@@ -116,19 +116,6 @@ export interface Payment {
   updatedAt?: string;
 }
 
-export type NoteSeverity = "INFO" | "WARNING" | "CRITICAL";
-
-export interface PlatformNote {
-  id: number;
-  authorId: number;
-  title: string;
-  content: string;
-  severity: NoteSeverity;
-  createdAt: string;
-  updatedAt?: string;
-  author?: Pick<User, "id" | "name" | "email" | "role">;
-}
-
 export interface Order {
   id: number;
   userId: number;

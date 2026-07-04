@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ClipboardList,
   Coffee,
   LayoutGrid,
   LogOut,
@@ -25,7 +24,6 @@ const LINKS = [
 
 const ADMIN_ONLY_LINKS = [
   { href: "/admin/usuarios", label: "Usuarios", icon: Users },
-  { href: "/admin/bitacora", label: "Bitácora", icon: ClipboardList },
 ];
 
 export function AdminSidebar() {

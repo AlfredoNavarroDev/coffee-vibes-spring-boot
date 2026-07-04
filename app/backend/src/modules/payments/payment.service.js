@@ -43,7 +43,7 @@ const createPreference = async (userId, orderId) => {
     return {
       title,
       quantity: item.quantity,
-      unit_price: Number(item.unitPrice),
+      unit_price: Number(item.totalPrice) / item.quantity,
       currency_id: "PEN",
     };
   });

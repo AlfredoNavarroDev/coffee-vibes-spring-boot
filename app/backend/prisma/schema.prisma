@@ -2,8 +2,6 @@ datasource db {
   provider = "postgresql"
 }
 
-
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -23,12 +21,10 @@ model User {
 
   addresses Address[]
   orders    Order[]
-  platformNotes PlatformNote[]
 }
 
 enum Role {
   CUSTOMER
-  OWNER
   ADMIN
 }
 
@@ -183,22 +179,3 @@ enum PaymentStatus {
   REFUNDED
 }
 
-// ─── BITÁCORA ADMIN ───
-
-model PlatformNote {
-  id        Int      @id @default(autoincrement())
-  authorId  Int
-  title     String
-  content   String
-  severity  NoteSeverity @default(INFO)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  author User @relation(fields: [authorId], references: [id])
-}
-
-enum NoteSeverity {
-  INFO
-  WARNING
-  CRITICAL
-}

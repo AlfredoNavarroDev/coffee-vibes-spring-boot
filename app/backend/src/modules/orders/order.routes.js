@@ -27,7 +27,7 @@ router.post(
       .optional({ values: "null" })
       .isInt()
       .withMessage("Direccion invalida"),
-    body("notes").optional().isString(),
+    body("notes").optional({ values: "null" }).isString(),
     body("items").isArray({ min: 1 }).withMessage("Debe incluir al menos un producto"),
     body("items.*.productId").isInt().withMessage("Producto invalido"),
     body("items.*.productSizeId").optional({ values: "null" }).isInt(),
