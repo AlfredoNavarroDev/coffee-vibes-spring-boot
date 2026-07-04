@@ -4,8 +4,9 @@
   "description": "Coffee Vibes — Backend API",
   "main": "src/server.js",
   "scripts": {
-    "dev": "nodemon src/server.js",
+    "build": "echo 'Build not needed — Express.js runs directly'",
     "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
     "db:migrate": "npx prisma migrate dev",
     "db:seed": "node prisma/seed.js",
     "db:studio": "npx prisma studio"
