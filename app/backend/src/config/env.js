@@ -1,5 +1,10 @@
 require("dotenv").config();
 
+const corsOriginRaw = process.env.CORS_ORIGIN || "http://localhost:3000";
+
+// Permite múltiples orígenes separados por coma
+const corsOrigins = corsOriginRaw.split(",").map((s) => s.trim());
+
 const env = {
   port: process.env.PORT || 3000,
   nodeEnv: process.env.NODE_ENV || "development",
@@ -11,7 +16,7 @@ const env = {
   mpPublicKey: process.env.MP_PUBLIC_KEY,
   frontendUrl: process.env.FRONTEND_URL || "http://localhost:3000",
   backendUrl: process.env.BACKEND_URL || "http://localhost:3000",
-  corsOrigin: process.env.CORS_ORIGIN || "http://localhost:3000",
+  corsOrigins,
 };
 
 module.exports = env;

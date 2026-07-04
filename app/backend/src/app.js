@@ -8,7 +8,17 @@ const errorHandler = require("./shared/middlewares/error-handler.middleware");
 
 const app = express();
 
-app.use(cors({ origin: env.corsOrigin, credentials: true }));
+app.use(cors({
+  origin: (origin, callback) => {
+    // Permitir requests sin origin (Postman, curl, etc.)
+    if (!origin) return callback(null, true);
+    if (env.corsOrigins.some((o) => origin.startsWith(o))) {
+      return callback(null, true);
+    }
+    callback(null, false);
+  },
+  credentials: true,
+}));
 app.use(morgan("dev"));
 app.use(express.json());
 
