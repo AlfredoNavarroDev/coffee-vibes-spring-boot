@@ -70,6 +70,7 @@ const verifyGoogleCredential = async (credential) => {
     };
   } catch (err) {
     if (err instanceof AppError) throw err;
+    console.error("[googleAuth] verifyIdToken failed:", err?.message || err);
     throw new AppError(401, "INVALID_GOOGLE_TOKEN", "No se pudo verificar Google Login");
   }
 };
