@@ -12,6 +12,12 @@ export interface LoginPayload {
   password: string;
 }
 
+export interface GoogleAuthPayload {
+  email: string;
+  name: string;
+  googleId: string;
+}
+
 export const authApi = {
   async register(payload: RegisterPayload) {
     const { data } = await api.post<ApiSuccess<AuthResponse>>(
@@ -24,6 +30,14 @@ export const authApi = {
   async login(payload: LoginPayload) {
     const { data } = await api.post<ApiSuccess<AuthResponse>>(
       "/auth/login",
+      payload
+    );
+    return data.data;
+  },
+
+  async googleAuth(payload: GoogleAuthPayload) {
+    const { data } = await api.post<ApiSuccess<AuthResponse>>(
+      "/auth/google",
       payload
     );
     return data.data;
