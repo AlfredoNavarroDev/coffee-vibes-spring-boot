@@ -53,6 +53,7 @@ const verifyGoogleCredential = async (credential) => {
   }
 
   try {
+    console.log("[googleAuth] clientId on server:", JSON.stringify(env.googleClientId));
     const ticket = await googleClient.verifyIdToken({
       idToken: credential,
       audience: env.googleClientId,
