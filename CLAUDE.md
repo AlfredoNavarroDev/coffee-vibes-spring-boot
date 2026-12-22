@@ -1,0 +1,72 @@
+# Coffee Vibes — Migración Express → Spring Boot
+
+## Qué es este repo
+
+Migración del backend de Coffee Vibes (Express + Prisma + PostgreSQL) a Spring Boot, manteniendo el **mismo contrato de API** para el frontend Next.js existente. Es pieza de portfolio/CV: dominio real y completo (catálogo, usuarios, auth, direcciones, pedidos, pagos), no un CRUD de juguete.
+
+- Repo independiente del original `coffee_vibes` (Express); ese no se toca.
+- Spec aprobado: `docs/superpowers/specs/2026-12-22-spring-boot-migration-design.md` (autoridad máxima; ante conflicto, manda el spec).
+- Planes de implementación: `docs/superpowers/plans/` (uno por etapa).
+
+## Estructura
+
+```
+app/
+├── backend/                  Spring Boot (Java 21, Maven) — código nuevo
+├── frontend/                 Next.js — NO se modifica
+├── legacy-backend-express/   Backend Express original — referencia de contrato, NO se modifica
+└── docker-compose.yml        healthcheck a /api/health; se mantiene sin cambios de contrato
+docs/superpowers/{specs,plans}/
+```
+
+## Stack
+
+Java 21 · Spring Boot 4.2.1 · Maven (`./mvnw`) · Spring Data JPA/Hibernate · Spring Security + JWT (jjwt 0.12.x) · Validation · Lombok · springdoc-openapi · JUnit 5 + Mockito + MockMvc · Testcontainers (PostgreSQL). Más adelante: `google-api-client` (login Google), `com.mercadopago:sdk-java` (pagos).
+
+Package base: `com.alfredontdev.coffeevibes`. Package-by-feature, espejo de `modules/` de Express:
+`catalog/ users/ auth/ addresses/ orders/ payments/ shared/`. Cada módulo: `controller`, `service`, `repository`, `entity`, `dto`.
+
+## Contrato que NO se puede romper (viene de Express)
+
+- Todo bajo context path `/api`, puerto 3000.
+- `GET /api/health` → `{"success":true,"message":"Coffee Vibes API running"}`. Controller propio, **no** Actuator (el healthcheck del compose depende de esto).
+- Errores: `{"success":false,"error":{"code","message","details?"}}`. Validación: 400 `VALIDATION_ERROR` / "Datos inválidos" con `details:[{field,message}]`. 401 `UNAUTHORIZED`, 403 `FORBIDDEN`, 500 `INTERNAL_ERROR`. Los mensajes en español se copian literal del Express.
+- JWT propio HS256, claims `{id, email, role}` (`CUSTOMER`/`ADMIN`), header `Authorization: Bearer`. Login Google = verificación server-side del `id_token` enviado por el frontend (no OAuth redirect).
+- CORS: orígenes desde `CORS_ORIGIN` (coma-separados), match por prefijo, `credentials: true`.
+- Montos como `BigDecimal` `@Column(precision=10, scale=2)`.
+- Ante duda del contrato de un endpoint, leer el código en `app/legacy-backend-express/src/modules/<modulo>/` y el `prisma/schema.prisma`.
+
+## Base de datos
+
+Postgres en Neon, esquema gestionado por **Prisma** (ya existente). Spring **no** crea el esquema: `ddl-auto=validate`, **sin Flyway**. `DATABASE_URL` de Express no sirve en JDBC: se separa en `DB_URL` (`jdbc:postgresql://host:5432/db?sslmode=require`), `DB_USER`, `DB_PASSWORD`. Otras env vars: `JWT_SECRET` (≥32 bytes), `JWT_EXPIRES_IN`, `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `GOOGLE_CLIENT_ID`, `CORS_ORIGIN`, `FRONTEND_URL`, `BACKEND_URL`. Nunca commitear `.env` ni credenciales.
+
+## Orden de migración (cada etapa testeada antes de la siguiente)
+
+1. **shared** — Plan 1 (`2026-12-22-plan-1-shared-skeleton.md`): config por profile, health, errores, JWT, Security, CORS, Swagger, Dockerfile. **En ejecución** en rama `feat/shared-skeleton`.
+2. catalog → 3. users + auth → 4. addresses → 5. orders → 6. payments. Cada una tendrá su propio plan, escrito cuando la anterior esté lista.
+
+Fuera de alcance por ahora: despliegue a producción.
+
+## Convenciones
+
+- Seguir la skill `spring-boot-pro` al tocar el backend (SOLID, DTOs con validation, excepciones propias, tests en 3 capas).
+- Tests por módulo: unit (Mockito sobre service), integración (`@DataJpaTest` + Testcontainers), e2e (`@SpringBootTest` + MockMvc). Requieren Docker corriendo.
+- TDD: test que falla primero, luego implementación mínima.
+- Spring Boot 4 cambió paquetes (Jackson 3 = `tools.jackson.databind`; las anotaciones `com.fasterxml.jackson.annotation` siguen igual; test slices en `org.springframework.boot.<starter>.test.autoconfigure`). Si un import no resuelve, buscar el equivalente real en el jar; no cambiar el diseño.
+- YAGNI: no agregar dependencias ni código de etapas futuras.
+- Swagger UI en `/api/api-docs` y JSON OpenAPI en `/api/v3/api-docs` (el prefijo `/api` viene del context path).
+
+## Reglas de trabajo con git
+
+- **Commits sin coautor**: nunca agregar `Co-Authored-By` ni líneas de atribución a mensajes de commit (instrucción explícita del usuario).
+- Mensajes en formato Conventional Commits (`feat(scope): ...`, `chore: ...`).
+- Trabajar en ramas `feat/...`, no directo en `main`. No hacer push, merge ni publicar sin que el usuario lo pida.
+- Existen commits viejos de broma en el historial de `main`; no reescribirlos.
+
+## Cómo trabaja Claude aquí
+
+- Idioma de respuesta: español. Modo caveman ultra viene del CLAUDE.md global del usuario; aplica al chat, **no** a archivos, código, commits ni docs (esos van en prosa normal).
+- Flujo: spec → plan (`superpowers:writing-plans`) → ejecución por tareas con subagentes (`superpowers:subagent-driven-development`), revisión por tarea y revisión final.
+- El estado de ejecución vive en el ledger git-ignored `.superpowers/sdd/<plan>/progress.md`. Tras compactar contexto, confiar en el ledger y en `git log`, no en la memoria.
+- Los subagentes nunca despachan otros subagentes; el controlador no corrige código por su cuenta.
+- Windows 11 + Git Bash/PowerShell; JDK en `C:\Users\Alfredo\.jdks\corretto-21.0.12`.
