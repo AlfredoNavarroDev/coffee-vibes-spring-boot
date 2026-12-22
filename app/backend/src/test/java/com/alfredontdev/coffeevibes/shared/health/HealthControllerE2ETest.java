@@ -5,7 +5,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.alfredontdev.coffeevibes.shared.support.PostgresTestContainerConfig;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,7 +21,6 @@ class HealthControllerE2ETest {
 
     @Autowired MockMvc mvc;
 
-    @Disabled("enabled in Task 5")
     @Test
     void healthIsPublicAndMatchesExpressContract() throws Exception {
         mvc.perform(get("/health"))
