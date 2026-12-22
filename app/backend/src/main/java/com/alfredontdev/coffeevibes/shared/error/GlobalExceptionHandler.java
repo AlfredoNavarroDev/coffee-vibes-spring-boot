@@ -9,6 +9,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
@@ -43,8 +45,30 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HandlerMethodValidationException.class)
     ResponseEntity<ErrorResponse> handleMethodValidation(HandlerMethodValidationException e) {
+        List<ErrorResponse.Detail> details = e.getParameterValidationResults().stream()
+                .flatMap(r -> {
+                    String name = r.getMethodParameter().getParameterName();
+                    String field = name != null ? name : "param" + r.getMethodParameter().getParameterIndex();
+                    return r.getResolvableErrors().stream()
+                            .map(err -> new ErrorResponse.Detail(field, err.getDefaultMessage()));
+                })
+                .toList();
+        return validationError(details);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        return validationError(List.of(new ErrorResponse.Detail(e.getName(), "Valor inválido")));
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    ResponseEntity<ErrorResponse> handleMissingParam(MissingServletRequestParameterException e) {
+        return validationError(List.of(new ErrorResponse.Detail(e.getParameterName(), "Parámetro requerido")));
+    }
+
+    private static ResponseEntity<ErrorResponse> validationError(List<ErrorResponse.Detail> details) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(ErrorResponse.of("VALIDATION_ERROR", "Datos inválidos", null));
+                .body(ErrorResponse.of("VALIDATION_ERROR", "Datos inválidos", details));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
