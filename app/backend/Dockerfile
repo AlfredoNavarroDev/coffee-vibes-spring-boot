@@ -1,20 +1,14 @@
-FROM node:20-alpine AS builder
-WORKDIR /app
-COPY package*.json ./
-COPY prisma.config.ts ./
-COPY prisma ./prisma
-ENV DATABASE_URL=postgresql://dummy:dummy@localhost:5432/dummy
-RUN npm ci
-RUN npx prisma generate
-
-FROM node:20-alpine AS runner
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci --omit=dev
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
-COPY prisma.config.ts ./
-COPY prisma ./prisma
+FROM eclipse-temurin:21-jdk AS builder
+WORKDIR /build
+COPY .mvn .mvn
+COPY mvnw pom.xml ./
+RUN chmod +x mvnw && ./mvnw -q dependency:go-offline
 COPY src ./src
-ENV NODE_ENV=production
+RUN ./mvnw -q -DskipTests package
+
+FROM eclipse-temurin:21-jre-alpine AS runner
+WORKDIR /app
+COPY --from=builder /build/target/*.jar app.jar
+ENV SPRING_PROFILES_ACTIVE=prod
 EXPOSE 3000
-CMD ["sh", "-c", "npx prisma migrate deploy && node src/server.js"]
+ENTRYPOINT ["java", "-jar", "app.jar"]

@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: coffee-vibes-backend
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  profiles:
+    default: dev
+
+server:
+  port: ${PORT:3000}
+  servlet:
+    context-path: /api
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /api-docs
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:}
+    expires-in: ${JWT_EXPIRES_IN:24h}
+  cors-origins: ${CORS_ORIGIN:http://localhost:3000}
