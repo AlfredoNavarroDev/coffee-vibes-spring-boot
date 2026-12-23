@@ -1,7 +1,10 @@
 package com.alfredontdev.coffeevibes.catalog.service;
 
+import com.alfredontdev.coffeevibes.catalog.dto.CreateProductRequest;
 import com.alfredontdev.coffeevibes.catalog.dto.ProductPage;
 import com.alfredontdev.coffeevibes.catalog.dto.ProductResponse;
+import com.alfredontdev.coffeevibes.catalog.dto.UpdateProductRequest;
+import com.alfredontdev.coffeevibes.catalog.entity.Category;
 import com.alfredontdev.coffeevibes.catalog.entity.Product;
 import com.alfredontdev.coffeevibes.catalog.mapper.ProductMapper;
 import com.alfredontdev.coffeevibes.catalog.repository.CategoryRepository;
@@ -51,6 +54,54 @@ public class ProductService {
                 .filter(Product::getIsActive)
                 .orElseThrow(ProductService::notFound);
         return mapper.toResponse(product);
+    }
+
+    @Transactional
+    public ProductResponse create(CreateProductRequest request) {
+        Product product = new Product();
+        product.setName(request.name());
+        product.setDescription(request.description());
+        product.setImageUrl(request.imageUrl());
+        product.setCategory(findCategory(request.categoryId()));
+        product.setProductType(request.productType());
+        product.setHasSizes(Boolean.TRUE.equals(request.hasSizes()));
+        product.setBasePrice(request.basePrice());
+        product.setStock(request.stock() == null ? 0 : request.stock());
+        product.setIsActive(true);
+        return mapper.toResponse(products.save(product));
+    }
+
+    @Transactional
+    public ProductResponse update(Integer id, UpdateProductRequest request) {
+        Product product = products.findDetailedById(id).orElseThrow(ProductService::notFound);
+        if (request.name() != null) product.setName(request.name());
+        if (request.description() != null) product.setDescription(request.description());
+        if (request.imageUrl() != null) product.setImageUrl(request.imageUrl());
+        if (request.categoryId() != null) product.setCategory(findCategory(request.categoryId()));
+        if (request.productType() != null) product.setProductType(request.productType());
+        if (request.hasSizes() != null) product.setHasSizes(request.hasSizes());
+        if (request.basePrice() != null) product.setBasePrice(request.basePrice());
+        if (request.stock() != null) product.setStock(request.stock());
+        return mapper.toResponse(product);
+    }
+
+    @Transactional
+    public ProductResponse updateStock(Integer id, Integer stock) {
+        Product product = products.findDetailedById(id).orElseThrow(ProductService::notFound);
+        product.setStock(stock);
+        return mapper.toFlatResponse(product);
+    }
+
+    /** Soft delete: Express only checks the product exists, not that it is active. */
+    @Transactional
+    public void delete(Integer id) {
+        Product product = products.findDetailedById(id).orElseThrow(ProductService::notFound);
+        product.setIsActive(false);
+    }
+
+    private Category findCategory(Integer id) {
+        return categories.findById(id).orElseThrow(() ->
+                new AppException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Categoría no encontrada"));
     }
 
     static AppException notFound() {

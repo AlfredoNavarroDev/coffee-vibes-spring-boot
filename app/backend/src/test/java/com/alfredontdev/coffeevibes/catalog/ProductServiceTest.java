@@ -5,11 +5,14 @@ import static com.alfredontdev.coffeevibes.catalog.CatalogFixtures.product;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.alfredontdev.coffeevibes.catalog.dto.CreateProductRequest;
 import com.alfredontdev.coffeevibes.catalog.dto.ProductPage;
 import com.alfredontdev.coffeevibes.catalog.dto.ProductResponse;
+import com.alfredontdev.coffeevibes.catalog.dto.UpdateProductRequest;
 import com.alfredontdev.coffeevibes.catalog.entity.Category;
 import com.alfredontdev.coffeevibes.catalog.entity.Product;
 import com.alfredontdev.coffeevibes.catalog.mapper.ProductMapper;
@@ -17,6 +20,7 @@ import com.alfredontdev.coffeevibes.catalog.repository.CategoryRepository;
 import com.alfredontdev.coffeevibes.catalog.repository.ProductRepository;
 import com.alfredontdev.coffeevibes.catalog.service.ProductService;
 import com.alfredontdev.coffeevibes.shared.error.AppException;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -133,5 +137,119 @@ class ProductServiceTest {
         when(products.findDetailedById(9)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.get(9)).isInstanceOf(AppException.class);
+    }
+
+    @Test
+    void createAppliesDefaultsAndReturnsFullResponse() {
+        Category cafe = category("Café", "cafe");
+        cafe.setId(1);
+        when(categories.findById(1)).thenReturn(Optional.of(cafe));
+        when(products.save(any(Product.class))).thenAnswer(i -> {
+            Product p = i.getArgument(0);
+            p.setId(7);
+            return p;
+        });
+
+        ProductResponse created = service.create(new CreateProductRequest(
+                "Latte", null, null, 1, "bebida", null, new BigDecimal("4.5"), null));
+
+        assertThat(created.id()).isEqualTo(7);
+        assertThat(created.hasSizes()).isFalse();
+        assertThat(created.stock()).isZero();
+        assertThat(created.isActive()).isTrue();
+        assertThat(created.basePrice()).hasToString("4.50");
+        assertThat(created.category().slug()).isEqualTo("cafe");
+        assertThat(created.sizes()).isEmpty();
+    }
+
+    @Test
+    void createWithUnknownCategoryIs404() {
+        when(categories.findById(99)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.create(new CreateProductRequest(
+                "Latte", null, null, 99, "bebida", null, new BigDecimal("4.5"), null)))
+                .isInstanceOfSatisfying(AppException.class, e -> {
+                    assertThat(e.status()).isEqualTo(HttpStatus.NOT_FOUND);
+                    assertThat(e.getMessage()).isEqualTo("Categoría no encontrada");
+                });
+        verify(products, never()).save(any());
+    }
+
+    @Test
+    void updateChangesOnlyProvidedFields() {
+        Product existing = savedProduct(5, true);
+        when(products.findDetailedById(5)).thenReturn(Optional.of(existing));
+
+        ProductResponse updated = service.update(5, new UpdateProductRequest(
+                "Latte grande", null, null, null, null, null, new BigDecimal("5"), null));
+
+        assertThat(updated.name()).isEqualTo("Latte grande");
+        assertThat(updated.basePrice()).hasToString("5.00");
+        assertThat(updated.productType()).isEqualTo("bebida");
+        assertThat(existing.getCategory().getSlug()).isEqualTo("cafe");
+    }
+
+    @Test
+    void updateCanMoveProductToAnotherCategory() {
+        Product existing = savedProduct(5, true);
+        Category te = category("Té", "te");
+        te.setId(2);
+        when(products.findDetailedById(5)).thenReturn(Optional.of(existing));
+        when(categories.findById(2)).thenReturn(Optional.of(te));
+
+        ProductResponse updated = service.update(5, new UpdateProductRequest(
+                null, null, null, 2, null, null, null, null));
+
+        assertThat(updated.categoryId()).isEqualTo(2);
+        assertThat(updated.category().slug()).isEqualTo("te");
+    }
+
+    @Test
+    void updateUnknownProductIs404() {
+        when(products.findDetailedById(9)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.update(9, new UpdateProductRequest(
+                "X", null, null, null, null, null, null, null)))
+                .isInstanceOf(AppException.class);
+    }
+
+    @Test
+    void updateDoesNotRequireTheProductToBeActive() {
+        when(products.findDetailedById(5)).thenReturn(Optional.of(savedProduct(5, false)));
+
+        ProductResponse updated = service.update(5, new UpdateProductRequest(
+                "Renombrado", null, null, null, null, null, null, null));
+
+        assertThat(updated.name()).isEqualTo("Renombrado");
+    }
+
+    @Test
+    void updateStockReturnsFlatProduct() {
+        Product existing = savedProduct(5, true);
+        when(products.findDetailedById(5)).thenReturn(Optional.of(existing));
+
+        ProductResponse result = service.updateStock(5, 12);
+
+        assertThat(result.stock()).isEqualTo(12);
+        assertThat(result.category()).isNull();
+        assertThat(result.sizes()).isNull();
+        assertThat(result.modifiers()).isNull();
+    }
+
+    @Test
+    void deleteSoftDeletesTheProduct() {
+        Product existing = savedProduct(5, true);
+        when(products.findDetailedById(5)).thenReturn(Optional.of(existing));
+
+        service.delete(5);
+
+        assertThat(existing.getIsActive()).isFalse();
+    }
+
+    @Test
+    void deleteUnknownProductIs404() {
+        when(products.findDetailedById(9)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.delete(9)).isInstanceOf(AppException.class);
     }
 }
