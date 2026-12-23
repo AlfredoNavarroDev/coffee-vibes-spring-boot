@@ -44,13 +44,15 @@ Paquete `com.alfredontdev.coffeevibes.catalog` con `controller`, `service`, `rep
   tabla y columna replican Prisma, que los crea entre comillas y en camelCase
   (`"Product"`, `"categoryId"`). `Size` es un enum nativo de Postgres
   (`@JdbcTypeCode(SqlTypes.NAMED_ENUM)`). `createdAt` y `updatedAt` los asigna Hibernate
-  (`@CreationTimestamp`, `@UpdateTimestamp`) porque Prisma maneja `updatedAt` del lado del
-  cliente y la base no tiene default. Montos como `BigDecimal` con
+  (callbacks `@PrePersist` y `@PreUpdate`, en UTC y truncados a milisegundos para coincidir
+  con `TIMESTAMP(3)`) porque Prisma maneja `updatedAt` del lado del cliente y la base no
+  tiene default. Montos como `BigDecimal` con
   `@Column(precision=10, scale=2)`.
 - **DTOs (records):** requests `CreateProductRequest` y `UpdateProductRequest` (solo los 8
   campos que envía el frontend: `name`, `description`, `imageUrl`, `categoryId`,
   `productType`, `hasSizes`, `basePrice`, `stock`), `StockRequest`, `CategoryRequest`;
-  responses `ProductResponse`, `CategoryResponse`, `PageResponse`. Las entidades nunca se
+  responses `ProductResponse`, `CategoryResponse`, `ProductPage` (más el envelope compartido
+  `ApiResponse`). Las entidades nunca se
   serializan. `sizes` y `modifiers` son solo lectura: se gestionan por seed, como hoy en
   la práctica.
 - **Mapeo:** manual (clase `mapper`), sin MapStruct (YAGNI).
@@ -59,8 +61,10 @@ Paquete `com.alfredontdev.coffeevibes.catalog` con `controller`, `service`, `rep
   `@BatchSize` para evitar N+1 sin paginar en memoria (un `JOIN FETCH` de colecciones con
   paginación obliga a Hibernate a paginar en memoria).
 - **Seguridad:** `SecurityConfig` permite `GET /products/**` y `GET /categories/**`. Los
-  métodos de escritura llevan `@PreAuthorize("hasRole('ADMIN')")` (el filtro JWT ya emite
-  la autoridad `ROLE_<role>`). Express autorizaba "OWNER" y "ADMIN", pero el enum `Role`
+  rutas de escritura se autorizan en la cadena de filtros (matchers por verbo en
+  `SecurityConfig`, para responder 403 antes de validar body o id, como Express) y además
+  con `@PreAuthorize("hasRole('ADMIN')")` como defensa en profundidad (el filtro JWT ya
+  emite la autoridad `ROLE_<role>`). Express autorizaba "OWNER" y "ADMIN", pero el enum `Role`
   solo tiene `CUSTOMER` y `ADMIN`, así que en la práctica solo ADMIN funciona.
 
 ## Contrato y decisiones de paridad
