@@ -103,6 +103,36 @@ class CatalogContractE2ETest {
             .andExpect(status().isNotFound());
     }
 
+    /** Invalid requests (bad body, bad id, malformed JSON) that must be authorized before being validated. */
+    static Stream<Endpoint> invalidWriteEndpoints() {
+        return Stream.of(
+                new Endpoint(HttpMethod.POST, "/products", "{}"),
+                new Endpoint(HttpMethod.POST, "/categories", "{}"),
+                new Endpoint(HttpMethod.PUT, "/products/abc", "{}"),
+                new Endpoint(HttpMethod.PATCH, "/products/1/stock", "{}"),
+                new Endpoint(HttpMethod.DELETE, "/products/abc", null),
+                new Endpoint(HttpMethod.POST, "/products", "{"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidWriteEndpoints")
+    void customerGets403BeforeRequestValidation(Endpoint e) throws Exception {
+        mvc.perform(build(e, "CUSTOMER"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
+            .andExpect(jsonPath("$.error.message").value("No tienes permisos para esta acción"));
+    }
+
+    @Test
+    void anonymousGets401BeforeRequestValidation() throws Exception {
+        mvc.perform(build(new Endpoint(HttpMethod.POST, "/products", "{}"), null))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+        mvc.perform(build(new Endpoint(HttpMethod.PUT, "/products/abc", "{}"), null))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+    }
+
     @Test
     void adminCanCreateACategory() throws Exception {
         mvc.perform(build(new Endpoint(HttpMethod.POST, "/categories", "{\"name\":\"x\"}"), "ADMIN"))
