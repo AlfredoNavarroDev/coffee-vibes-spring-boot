@@ -8,6 +8,7 @@ import com.alfredontdev.coffeevibes.catalog.repository.CategoryRepository;
 import com.alfredontdev.coffeevibes.catalog.repository.ProductRepository;
 import com.alfredontdev.coffeevibes.shared.error.AppException;
 import java.text.Normalizer;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -64,7 +65,7 @@ public class CategoryService {
 
     /** Same rule as Express: lower-case, strip diacritics, non [a-z0-9] runs become "-", trim "-". */
     public static String slugify(String text) {
-        String decomposed = Normalizer.normalize(text.toLowerCase(), Normalizer.Form.NFD);
+        String decomposed = Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
         return decomposed
                 .replaceAll("[\\u0300-\\u036f]", "")
                 .replaceAll("[^a-z0-9]+", "-")

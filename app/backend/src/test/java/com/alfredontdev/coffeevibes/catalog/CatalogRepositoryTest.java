@@ -102,6 +102,17 @@ class CatalogRepositoryTest {
     }
 
     @Test
+    void activeRefsComeBackOrderedById() {
+        Category cafe = categories.save(category("Café", "cafe"));
+        Product a = products.save(product(cafe, "A", "grano", "10.00"));
+        Product b = products.save(product(cafe, "B", "grano", "10.00"));
+        Product c = products.save(product(cafe, "C", "grano", "10.00"));
+
+        assertThat(products.findActiveRefs()).extracting(ActiveProductRef::getId)
+                .containsExactly(a.getId(), b.getId(), c.getId());
+    }
+
+    @Test
     void slugLookups() {
         categories.save(category("Café", "cafe"));
 

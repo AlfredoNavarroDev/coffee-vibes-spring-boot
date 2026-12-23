@@ -82,6 +82,7 @@ public class ProductService {
         if (request.hasSizes() != null) product.setHasSizes(request.hasSizes());
         if (request.basePrice() != null) product.setBasePrice(request.basePrice());
         if (request.stock() != null) product.setStock(request.stock());
+        products.flush(); // fire @PreUpdate so the response carries the fresh updatedAt
         return mapper.toResponse(product);
     }
 
@@ -89,6 +90,7 @@ public class ProductService {
     public ProductResponse updateStock(Integer id, Integer stock) {
         Product product = products.findDetailedById(id).orElseThrow(ProductService::notFound);
         product.setStock(stock);
+        products.flush(); // fire @PreUpdate so the response carries the fresh updatedAt
         return mapper.toFlatResponse(product);
     }
 

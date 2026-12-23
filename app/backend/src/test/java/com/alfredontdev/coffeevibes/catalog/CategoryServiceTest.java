@@ -15,6 +15,7 @@ import com.alfredontdev.coffeevibes.catalog.repository.ProductRepository;
 import com.alfredontdev.coffeevibes.catalog.service.CategoryService;
 import com.alfredontdev.coffeevibes.shared.error.AppException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -124,5 +125,16 @@ class CategoryServiceTest {
 
         assertThat(updated.name()).isEqualTo("Café");
         assertThat(updated.slug()).isEqualTo("cafe");
+    }
+
+    @Test
+    void slugifyIsLocaleIndependent() {
+        Locale previous = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            assertThat(CategoryService.slugify("ICE")).isEqualTo("ice");
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 }

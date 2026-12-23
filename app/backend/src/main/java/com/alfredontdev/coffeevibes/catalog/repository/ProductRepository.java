@@ -20,6 +20,6 @@ public interface ProductRepository extends JpaRepository<Product, Integer>, JpaS
     @EntityGraph(attributePaths = "category")
     Optional<Product> findDetailedById(Integer id);
 
-    @Query("select p.category.id as categoryId, p.id as id from Product p where p.isActive = true")
+    @Query("select p.category.id as categoryId, p.id as id from Product p where p.isActive = true order by p.id")
     List<ActiveProductRef> findActiveRefs();
 }

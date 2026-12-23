@@ -31,6 +31,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.Instant;
+import com.jayway.jsonpath.JsonPath;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -243,5 +246,51 @@ class ProductWriteE2ETest {
     void deleteUnknownProductIs404() throws Exception {
         mvc.perform(asAdmin(delete("/products/999999"), ""))
             .andExpect(status().isNotFound());
+    }
+
+    private Instant instantAt(String json, String path) {
+        return Instant.parse(JsonPath.read(json, path));
+    }
+
+    @Test
+    void putResponseCarriesAFreshUpdatedAt() throws Exception {
+        Product p = products.save(product(cafe, "Latte", "bebida", "4.50"));
+        Thread.sleep(15);
+
+        String json = mvc.perform(asAdmin(put("/products/" + p.getId()), "{\"name\":\"Mocha\"}"))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+
+        assertThat(instantAt(json, "$.data.updatedAt")).isAfter(instantAt(json, "$.data.createdAt"));
+    }
+
+    @Test
+    void stockPatchResponseCarriesAFreshUpdatedAt() throws Exception {
+        Product p = products.save(product(cafe, "Latte", "bebida", "4.50"));
+        Thread.sleep(15);
+
+        String json = mvc.perform(asAdmin(patch("/products/" + p.getId() + "/stock"), "{\"stock\":7}"))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+
+        assertThat(instantAt(json, "$.data.updatedAt")).isAfter(instantAt(json, "$.data.createdAt"));
+    }
+
+    @Test
+    void createResponseTimestampsMatchALaterRead() throws Exception {
+        String created = mvc.perform(asAdmin(post("/products"), createBody("Latte", cafe.getId(), "4.5")))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        Integer id = JsonPath.read(created, "$.data.id");
+        em.flush();
+        em.clear();
+
+        String read = mvc.perform(get("/products/" + id)).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+
+        assertThat((String) JsonPath.read(read, "$.data.createdAt"))
+                .isEqualTo(JsonPath.read(created, "$.data.createdAt"));
+        assertThat((String) JsonPath.read(read, "$.data.updatedAt"))
+                .isEqualTo(JsonPath.read(created, "$.data.updatedAt"));
     }
 }
