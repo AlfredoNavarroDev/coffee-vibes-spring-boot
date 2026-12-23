@@ -42,8 +42,9 @@ Postgres en Neon, esquema gestionado por **Prisma** (ya existente). Spring **no*
 
 ## Orden de migración (cada etapa testeada antes de la siguiente)
 
-1. **shared** — Plan 1 (`2026-12-22-plan-1-shared-skeleton.md`): config por profile, health, errores, JWT, Security, CORS, Swagger, Dockerfile. **En ejecución** en rama `feat/shared-skeleton`.
-2. catalog → 3. users + auth → 4. addresses → 5. orders → 6. payments. Cada una tendrá su propio plan, escrito cuando la anterior esté lista.
+1. **shared** — Plan 1 (`2026-12-22-plan-1-shared-skeleton.md`): config por profile, health, errores, JWT, Security, CORS, Swagger, Dockerfile. **Listo** (mergeado).
+2. **catalog** — Plan 2 (`2026-12-22-plan-2-catalog.md`): productos y categorías. **Listo.**
+3. users + auth → 4. addresses → 5. orders → 6. payments. Cada una tendrá su propio plan, escrito cuando la anterior esté lista.
 
 Fuera de alcance por ahora: despliegue a producción.
 
@@ -55,6 +56,7 @@ Fuera de alcance por ahora: despliegue a producción.
 - Spring Boot 4 cambió paquetes (Jackson 3 = `tools.jackson.databind`; las anotaciones `com.fasterxml.jackson.annotation` siguen igual; test slices en `org.springframework.boot.<starter>.test.autoconfigure`). Si un import no resuelve, buscar el equivalente real en el jar; no cambiar el diseño.
 - YAGNI: no agregar dependencias ni código de etapas futuras.
 - Swagger UI en `/api/api-docs` y JSON OpenAPI en `/api/v3/api-docs` (el prefijo `/api` viene del context path).
+- Tests de integración y e2e corren contra el esquema real de Prisma: `PostgresTestContainerConfig` aplica `app/legacy-backend-express/prisma/migrations/*/migration.sql`. Las entidades usan identificadores entrecomillados (`globally_quoted_identifiers`) y `PhysicalNamingStrategyStandardImpl` para coincidir con Prisma.
 
 ## Reglas de trabajo con git
 
