@@ -16,6 +16,10 @@ import com.alfredontdev.coffeevibes.catalog.repository.CategoryRepository;
 import com.alfredontdev.coffeevibes.catalog.repository.ProductRepository;
 import com.alfredontdev.coffeevibes.shared.security.JwtService;
 import com.alfredontdev.coffeevibes.shared.support.PostgresTestContainerConfig;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import jakarta.persistence.EntityManager;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +43,7 @@ class ProductWriteE2ETest {
     @Autowired JwtService jwt;
     @Autowired CategoryRepository categories;
     @Autowired ProductRepository products;
+    @Autowired EntityManager em;
 
     Category cafe;
 
@@ -135,6 +140,37 @@ class ProductWriteE2ETest {
             .andExpect(jsonPath("$.data.basePrice").value("5.00"))
             .andExpect(jsonPath("$.data.productType").value("bebida"))
             .andExpect(jsonPath("$.data.category.slug").value("cafe"));
+
+        em.flush();
+        em.clear();
+        Product reloaded = products.findDetailedById(p.getId()).orElseThrow();
+        assertEquals("Latte grande", reloaded.getName());
+        assertEquals(0, new BigDecimal("5").compareTo(reloaded.getBasePrice()));
+        assertEquals("bebida", reloaded.getProductType());
+    }
+
+    @Test
+    void updateWithUnknownCategoryIs404() throws Exception {
+        Product p = products.save(product(cafe, "Latte", "bebida", "4.50"));
+
+        mvc.perform(asAdmin(put("/products/" + p.getId()), "{\"categoryId\":999999}"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.message").value("Categoría no encontrada"));
+    }
+
+    @Test
+    void updateMovesProductToAnotherCategory() throws Exception {
+        Category postres = categories.save(category("Postres", "postres"));
+        Product p = products.save(product(cafe, "Latte", "bebida", "4.50"));
+
+        mvc.perform(asAdmin(put("/products/" + p.getId()), "{\"categoryId\":" + postres.getId() + "}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.category.slug").value("postres"));
+
+        em.flush();
+        em.clear();
+        Product reloaded = products.findDetailedById(p.getId()).orElseThrow();
+        assertEquals(postres.getId(), reloaded.getCategory().getId());
     }
 
     @Test
@@ -165,6 +201,10 @@ class ProductWriteE2ETest {
             .andExpect(jsonPath("$.data.category").doesNotExist())
             .andExpect(jsonPath("$.data.sizes").doesNotExist())
             .andExpect(jsonPath("$.data.modifiers").doesNotExist());
+
+        em.flush();
+        em.clear();
+        assertEquals(25, products.findDetailedById(p.getId()).orElseThrow().getStock());
     }
 
     @Test
