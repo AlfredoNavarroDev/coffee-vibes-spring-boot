@@ -11,11 +11,10 @@ import com.alfredontdev.coffeevibes.catalog.repository.CategoryRepository;
 import com.alfredontdev.coffeevibes.catalog.repository.ProductRepository;
 import com.alfredontdev.coffeevibes.catalog.repository.ProductSpecifications;
 import com.alfredontdev.coffeevibes.shared.api.ApiResponse;
-import com.alfredontdev.coffeevibes.shared.error.AppException;
+import com.alfredontdev.coffeevibes.shared.error.NotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -103,10 +102,10 @@ public class ProductService {
 
     private Category findCategory(Integer id) {
         return categories.findById(id).orElseThrow(() ->
-                new AppException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Categoría no encontrada"));
+                new NotFoundException("Categoría no encontrada"));
     }
 
-    static AppException notFound() {
-        return new AppException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Producto no encontrado");
+    static NotFoundException notFound() {
+        return new NotFoundException("Producto no encontrado");
     }
 }

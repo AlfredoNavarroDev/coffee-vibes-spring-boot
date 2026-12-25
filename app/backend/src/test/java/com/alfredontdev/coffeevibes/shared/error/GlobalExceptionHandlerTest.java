@@ -55,6 +55,9 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/app")
         void app() { throw new AppException(HttpStatus.NOT_FOUND, "NOT_FOUND", "No existe"); }
 
+        @GetMapping("/conflict")
+        void conflict() { throw new ConflictException("Ya existe"); }
+
         @GetMapping("/boom")
         void boom() { throw new IllegalStateException("secreto interno"); }
 
@@ -94,6 +97,15 @@ class GlobalExceptionHandlerTest {
             .andExpect(jsonPath("$.error.code").value("NOT_FOUND"))
             .andExpect(jsonPath("$.error.message").value("No existe"))
             .andExpect(jsonPath("$.error.details").doesNotExist());
+    }
+
+    @Test
+    void conflictExceptionRendersAs409Envelope() throws Exception {
+        mvc.perform(get("/conflict"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("CONFLICT"))
+            .andExpect(jsonPath("$.error.message").value("Ya existe"));
     }
 
     @Test

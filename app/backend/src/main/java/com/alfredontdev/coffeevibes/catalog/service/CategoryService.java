@@ -6,14 +6,14 @@ import com.alfredontdev.coffeevibes.catalog.entity.Category;
 import com.alfredontdev.coffeevibes.catalog.repository.ActiveProductRef;
 import com.alfredontdev.coffeevibes.catalog.repository.CategoryRepository;
 import com.alfredontdev.coffeevibes.catalog.repository.ProductRepository;
-import com.alfredontdev.coffeevibes.shared.error.AppException;
+import com.alfredontdev.coffeevibes.shared.error.ConflictException;
+import com.alfredontdev.coffeevibes.shared.error.NotFoundException;
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,7 +43,7 @@ public class CategoryService {
     public CategoryResponse create(String name) {
         String slug = slugify(name);
         if (categories.existsBySlug(slug)) {
-            throw new AppException(HttpStatus.CONFLICT, "CONFLICT", "La categoría ya existe");
+            throw new ConflictException("La categoría ya existe");
         }
         return flat(categories.save(new Category(name, slug)));
     }
@@ -51,12 +51,12 @@ public class CategoryService {
     @Transactional
     public CategoryResponse update(Integer id, String name) {
         Category category = categories.findById(id).orElseThrow(() ->
-                new AppException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Categoría no encontrada"));
+                new NotFoundException("Categoría no encontrada"));
         String slug = slugify(name);
         categories.findBySlug(slug)
                 .filter(other -> !other.getId().equals(id))
                 .ifPresent(other -> {
-                    throw new AppException(HttpStatus.CONFLICT, "CONFLICT", "Ya existe una categoría con ese nombre");
+                    throw new ConflictException("Ya existe una categoría con ese nombre");
                 });
         category.setName(name);
         category.setSlug(slug);
