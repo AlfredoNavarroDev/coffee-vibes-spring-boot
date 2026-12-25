@@ -58,6 +58,22 @@ Fuera de alcance por ahora: despliegue a producción.
 - Swagger UI en `/api/api-docs` y JSON OpenAPI en `/api/v3/api-docs` (el prefijo `/api` viene del context path).
 - Tests de integración y e2e corren contra el esquema real de Prisma: `PostgresTestContainerConfig` aplica `app/legacy-backend-express/prisma/migrations/*/migration.sql`. Las entidades usan identificadores entrecomillados (`globally_quoted_identifiers`) y `PhysicalNamingStrategyStandardImpl` para coincidir con Prisma.
 
+## Versionado
+
+**Regla:** todo cambio de código o configuración actualiza la versión de lo que toca, en la misma rama que el cambio. Cambios solo de documentación o tests no suben versión.
+
+| Qué cambia | Dónde se actualiza |
+|---|---|
+| Backend | `app/backend/pom.xml` y `OpenApiConfig.java` (deben coincidir) |
+| Frontend | `app/frontend/package.json` y su lockfile |
+| Repo/proyecto | tag de git `vX.Y.Z`, igual a la versión del backend; se crea tras el merge a `main` y solo si el usuario lo pide |
+
+SemVer: PATCH = corrección de bug; MINOR = funcionalidad compatible; MAJOR = cambio que rompe el contrato o el despliegue. Se sube una vez por rama, no por commit.
+
+Backend durante la migración (la `2.0.0` reemplaza al Express `1.0.0`): `2.0.0-alpha.1` catalog, `alpha.2` users + auth, `alpha.3` addresses, `alpha.4` orders, `2.0.0-beta.1` payments, `2.0.0` cuando todo esté probado con el frontend. Correcciones dentro de una etapa ya cerrada suben un sufijo (`2.0.0-alpha.1.1`).
+
+El frontend se versiona aparte (hoy `0.1.0`) y solo sube si se modifica.
+
 ## Reglas de trabajo con git
 
 - **Commits sin coautor**: nunca agregar `Co-Authored-By` ni líneas de atribución a mensajes de commit (instrucción explícita del usuario).
