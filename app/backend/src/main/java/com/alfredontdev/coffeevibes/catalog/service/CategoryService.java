@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,7 +46,11 @@ public class CategoryService {
         if (categories.existsBySlug(slug)) {
             throw new ConflictException("La categoría ya existe");
         }
-        return flat(categories.save(new Category(name, slug)));
+        try {
+            return flat(categories.saveAndFlush(new Category(name, slug)));
+        } catch (DataIntegrityViolationException e) {
+            throw new ConflictException("La categoría ya existe"); // lost the race against a concurrent create
+        }
     }
 
     @Transactional
@@ -60,7 +65,11 @@ public class CategoryService {
                 });
         category.setName(name);
         category.setSlug(slug);
-        return flat(categories.save(category));
+        try {
+            return flat(categories.saveAndFlush(category));
+        } catch (DataIntegrityViolationException e) {
+            throw new ConflictException("Ya existe una categoría con ese nombre");
+        }
     }
 
     /** Same rule as Express: lower-case, strip diacritics, non [a-z0-9] runs become "-", trim "-". */
