@@ -38,6 +38,16 @@ class ProductReadE2ETest {
     @Autowired EntityManager em;
 
     @Test
+    void unacceptableAcceptHeaderIs406JsonEnvelope() throws Exception {
+        mvc.perform(get("/products").accept(org.springframework.http.MediaType.APPLICATION_XML))
+            .andExpect(status().isNotAcceptable())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                    .contentTypeCompatibleWith(org.springframework.http.MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("NOT_ACCEPTABLE"));
+    }
+
+    @Test
     void listIsPublicActiveOnlyNewestFirstWithPagination() throws Exception {
         Category cafe = categories.save(category("Café", "cafe"));
         products.save(product(cafe, "Primero", "grano", "10.00"));

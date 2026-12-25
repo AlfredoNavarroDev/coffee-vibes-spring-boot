@@ -6,6 +6,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
+import org.springframework.web.ErrorResponseException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -14,7 +18,10 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.bind.ServletRequestBindingException;
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
@@ -31,16 +38,33 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of(e.code(), e.getMessage(), e.details()));
     }
 
+    /** Spring MVC exceptions that carry their own HTTP status (see {@link org.springframework.web.ErrorResponse}). */
     @ExceptionHandler({
             NoResourceFoundException.class,
+            NoHandlerFoundException.class,
             HttpRequestMethodNotSupportedException.class,
             HttpMediaTypeNotSupportedException.class,
-            ResponseStatusException.class
+            HttpMediaTypeNotAcceptableException.class,
+            ServletRequestBindingException.class,
+            MissingServletRequestPartException.class,
+            AsyncRequestTimeoutException.class,
+            ErrorResponseException.class
     })
     ResponseEntity<ErrorResponse> handleFramework(Exception e) {
-        HttpStatus status = HttpStatus.valueOf(((org.springframework.web.ErrorResponse) e).getStatusCode().value());
+        org.springframework.web.ErrorResponse framework = (org.springframework.web.ErrorResponse) e;
+        HttpStatus status = HttpStatus.valueOf(framework.getStatusCode().value());
+        // JSON is forced: with Accept: application/xml Spring could not otherwise write the envelope.
         return ResponseEntity.status(status)
+                .headers(framework.getHeaders())
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ErrorResponse.of(status.name(), status.getReasonPhrase(), null));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException e) {
+        log.warn("Data integrity violation", e);
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of("CONFLICT", "Conflicto con datos existentes", null));
     }
 
     @ExceptionHandler(HandlerMethodValidationException.class)
