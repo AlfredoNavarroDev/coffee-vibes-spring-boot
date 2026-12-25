@@ -72,7 +72,7 @@ public class ProductService {
 
     @Transactional
     public ProductResponse update(Integer id, UpdateProductRequest request) {
-        Product product = products.findDetailedById(id).orElseThrow(ProductService::notFound);
+        Product product = products.findForUpdateById(id).orElseThrow(ProductService::notFound);
         if (request.name() != null) product.setName(request.name());
         if (request.description() != null) product.setDescription(request.description());
         if (request.imageUrl() != null) product.setImageUrl(request.imageUrl());
@@ -87,7 +87,7 @@ public class ProductService {
 
     @Transactional
     public ProductResponse updateStock(Integer id, Integer stock) {
-        Product product = products.findDetailedById(id).orElseThrow(ProductService::notFound);
+        Product product = products.findForUpdateById(id).orElseThrow(ProductService::notFound);
         product.setStock(stock);
         products.flush(); // fire @PreUpdate so the response carries the fresh updatedAt
         return mapper.toFlatResponse(product);
@@ -96,7 +96,7 @@ public class ProductService {
     /** Soft delete: Express only checks the product exists, not that it is active. */
     @Transactional
     public void delete(Integer id) {
-        Product product = products.findDetailedById(id).orElseThrow(ProductService::notFound);
+        Product product = products.findForUpdateById(id).orElseThrow(ProductService::notFound);
         product.setIsActive(false);
     }
 

@@ -178,7 +178,7 @@ class ProductServiceTest {
     @Test
     void updateChangesOnlyProvidedFields() {
         Product existing = savedProduct(5, true);
-        when(products.findDetailedById(5)).thenReturn(Optional.of(existing));
+        when(products.findForUpdateById(5)).thenReturn(Optional.of(existing));
 
         ProductResponse updated = service.update(5, new UpdateProductRequest(
                 "Latte grande", null, null, null, null, null, new BigDecimal("5"), null));
@@ -194,7 +194,7 @@ class ProductServiceTest {
         Product existing = savedProduct(5, true);
         Category te = category("Té", "te");
         te.setId(2);
-        when(products.findDetailedById(5)).thenReturn(Optional.of(existing));
+        when(products.findForUpdateById(5)).thenReturn(Optional.of(existing));
         when(categories.findById(2)).thenReturn(Optional.of(te));
 
         ProductResponse updated = service.update(5, new UpdateProductRequest(
@@ -206,7 +206,7 @@ class ProductServiceTest {
 
     @Test
     void updateUnknownProductIs404() {
-        when(products.findDetailedById(9)).thenReturn(Optional.empty());
+        when(products.findForUpdateById(9)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.update(9, new UpdateProductRequest(
                 "X", null, null, null, null, null, null, null)))
@@ -215,7 +215,7 @@ class ProductServiceTest {
 
     @Test
     void updateDoesNotRequireTheProductToBeActive() {
-        when(products.findDetailedById(5)).thenReturn(Optional.of(savedProduct(5, false)));
+        when(products.findForUpdateById(5)).thenReturn(Optional.of(savedProduct(5, false)));
 
         ProductResponse updated = service.update(5, new UpdateProductRequest(
                 "Renombrado", null, null, null, null, null, null, null));
@@ -226,7 +226,7 @@ class ProductServiceTest {
     @Test
     void updateStockReturnsFlatProduct() {
         Product existing = savedProduct(5, true);
-        when(products.findDetailedById(5)).thenReturn(Optional.of(existing));
+        when(products.findForUpdateById(5)).thenReturn(Optional.of(existing));
 
         ProductResponse result = service.updateStock(5, 12);
 
@@ -239,7 +239,7 @@ class ProductServiceTest {
     @Test
     void deleteSoftDeletesTheProduct() {
         Product existing = savedProduct(5, true);
-        when(products.findDetailedById(5)).thenReturn(Optional.of(existing));
+        when(products.findForUpdateById(5)).thenReturn(Optional.of(existing));
 
         service.delete(5);
 
@@ -248,7 +248,7 @@ class ProductServiceTest {
 
     @Test
     void deleteUnknownProductIs404() {
-        when(products.findDetailedById(9)).thenReturn(Optional.empty());
+        when(products.findForUpdateById(9)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.delete(9)).isInstanceOf(AppException.class);
     }

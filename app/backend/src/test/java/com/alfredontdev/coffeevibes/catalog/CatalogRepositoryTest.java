@@ -40,6 +40,20 @@ class CatalogRepositoryTest {
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
     @Test
+    void findForUpdateByIdReturnsTheProductUnderAWriteLock() {
+        Category cafe = categories.save(category("Café", "cafe"));
+        Product latte = products.save(product(cafe, "Latte", "bebida", "4.50"));
+        em.flush();
+        em.clear();
+
+        Product locked = products.findForUpdateById(latte.getId()).orElseThrow();
+
+        assertThat(locked.getName()).isEqualTo("Latte");
+        assertThat(em.getLockMode(locked)).isEqualTo(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        assertThat(products.findForUpdateById(-1)).isEmpty();
+    }
+
+    @Test
     void mapsProductWithSizesAndModifiersAgainstThePrismaSchema() {
         Category cafe = categories.save(category("Café", "cafe"));
         Product latte = products.save(product(cafe, "Latte", "bebida", "4.50"));
