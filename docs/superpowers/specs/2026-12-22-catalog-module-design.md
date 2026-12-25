@@ -112,6 +112,25 @@ Tres capas, requieren Docker.
   acceso por endpoint, forma exacta del JSON (decimales string, fechas, escalares nulos como `null`,
   relaciones omitidas en PATCH/DELETE), validaciones y envelope de errores.
 
+## Concurrencia y errores
+
+- **Colisiones de unicidad:** si dos peticiones crean o renombran categorías con el mismo slug a la vez, la
+  segunda pierde la carrera contra el índice único. `CategoryService` usa `saveAndFlush` y convierte
+  `DataIntegrityViolationException` en `ConflictException` (409) con el mismo mensaje del pre-chequeo, que se
+  conserva como camino rápido. Además, `GlobalExceptionHandler` mapea cualquier
+  `DataIntegrityViolationException` restante a 409 `CONFLICT` con mensaje genérico, sin filtrar nombres de
+  restricciones ni tablas.
+- **Escrituras de producto:** `PUT`, `PATCH .../stock` y `DELETE` leen el producto con
+  `SELECT ... FOR UPDATE` (`findForUpdateById`, bloqueo pesimista de escritura, sin join fetch). Hibernate
+  actualiza todas las columnas, así que sin el bloqueo dos escrituras simultáneas se pisarían con valores
+  viejos. Las lecturas (`GET`) no bloquean.
+- **Stock:** `PATCH .../stock` fija un valor absoluto; gana la última escritura por diseño. El decremento
+  atómico al vender corresponde a la etapa `orders`.
+- **Errores de Spring MVC:** todas las excepciones del framework que traen su propio estado HTTP (406, 400 por
+  cabecera o parte faltante, 503 por timeout asíncrono, etc.) conservan ese estado con el envelope estándar;
+  ninguna cae al 500 genérico. Las respuestas del framework fuerzan `Content-Type: application/json` para poder
+  escribir el cuerpo aunque el cliente envíe `Accept: application/xml`.
+
 ## Tareas previstas del plan (aprox.)
 
 1. Infra de tests con el esquema Prisma.
