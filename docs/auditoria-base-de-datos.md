@@ -105,3 +105,45 @@ SELECT o.id FROM "Order" o JOIN "Address" a ON a.id = o."addressId" WHERE a."use
 ```
 
 La última detecta pedidos creados con la dirección de otro usuario.
+
+## Tipos de datos
+
+Revisión columna por columna. La conclusión es que casi todos los tipos son correctos.
+
+| Columnas | Tipo actual | Veredicto |
+|---|---|---|
+| Claves primarias y foráneas | `SERIAL` / `INTEGER` | Mantener. El límite (unos 2100 millones) queda muy lejos y cambiarlas obliga a migrar todas las relaciones, la API y el frontend |
+| Identificador público de `Order` | no existe | Opcional: `publicId uuid` (UUIDv7) con índice único, para URL y Mercado Pago |
+| Montos | `DECIMAL(10,2)` | Mantener. La moneda (PEN) queda implícita, aceptable con una sola |
+| `stock`, `quantity` | `INTEGER` | Mantener y agregar `CHECK` |
+| `createdAt`, `updatedAt` | `TIMESTAMP(3)` | Cambiar a `TIMESTAMPTZ(3)`, convirtiendo con `AT TIME ZONE 'UTC'`. En Spring las entidades pasan de `LocalDateTime` a `Instant`; la API ya entrega `Instant`, así que el JSON no cambia |
+| `email` | `TEXT` | Mantener el tipo y agregar índice único sobre `lower(email)` |
+| Otros textos | `TEXT` | Mantener. En PostgreSQL `VARCHAR(n)` no aporta rendimiento; los límites de longitud van en la validación o en un `CHECK` |
+| `productType` | `TEXT` | Cambiar a enum o tabla. El seed usa `grano`, `molido`, `bebida` y `accesorio`; revisar antes los valores reales |
+| Roles, estados, tamaños | enum nativo | Mantener. `OrderStatus` necesitará `CANCELLED` |
+
+## Resultados en Neon (2026-12-26)
+
+Reportadas dos consultas con filas.
+
+### Usuario 15 con dos direcciones default
+
+Confirma que la regla de una sola default no se cumple. La causa no está determinada: puede ser la creación sin transacción de Express, el seed o una edición manual. Para verlas:
+
+```sql
+SELECT id, street, city, "isDefault" FROM "Address" WHERE "userId" = 15 ORDER BY id;
+```
+
+Para conservar como default solo la más reciente (modifica datos):
+
+```sql
+UPDATE "Address" SET "isDefault" = false
+WHERE "userId" = 15 AND "isDefault"
+  AND id <> (SELECT max(id) FROM "Address" WHERE "userId" = 15 AND "isDefault");
+```
+
+### Pedidos 22, 23 y 24 de delivery sin dirección
+
+Express exige `addressId` al crear un pedido de delivery, así que lo más probable es que la dirección se borrara después y la clave foránea dejara el campo en `NULL`. La dirección no se puede reconstruir desde las tablas actuales; solo desde un respaldo o el historial de Neon, si el periodo de retención todavía lo cubre.
+
+No conviene borrar esos pedidos. La restricción de dirección obligatoria deberá admitir los registros antiguos (`NOT VALID` o una excepción explícita).
