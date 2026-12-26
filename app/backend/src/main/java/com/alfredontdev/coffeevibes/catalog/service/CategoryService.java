@@ -6,6 +6,7 @@ import com.alfredontdev.coffeevibes.catalog.entity.Category;
 import com.alfredontdev.coffeevibes.catalog.repository.ActiveProductRef;
 import com.alfredontdev.coffeevibes.catalog.repository.CategoryRepository;
 import com.alfredontdev.coffeevibes.catalog.repository.ProductRepository;
+import com.alfredontdev.coffeevibes.shared.error.BadRequestException;
 import com.alfredontdev.coffeevibes.shared.error.ConflictException;
 import com.alfredontdev.coffeevibes.shared.error.NotFoundException;
 import java.text.Normalizer;
@@ -42,7 +43,7 @@ public class CategoryService {
 
     @Transactional
     public CategoryResponse create(String name) {
-        String slug = slugify(name);
+        String slug = requireSlug(name);
         if (categories.existsBySlug(slug)) {
             throw new ConflictException("La categoría ya existe");
         }
@@ -57,7 +58,7 @@ public class CategoryService {
     public CategoryResponse update(Integer id, String name) {
         Category category = categories.findById(id).orElseThrow(() ->
                 new NotFoundException("Categoría no encontrada"));
-        String slug = slugify(name);
+        String slug = requireSlug(name);
         categories.findBySlug(slug)
                 .filter(other -> !other.getId().equals(id))
                 .ifPresent(other -> {
@@ -79,6 +80,14 @@ public class CategoryService {
                 .replaceAll("[\\u0300-\\u036f]", "")
                 .replaceAll("[^a-z0-9]+", "-")
                 .replaceAll("^-|-$", "");
+    }
+
+    private static String requireSlug(String name) {
+        String slug = slugify(name);
+        if (slug.isEmpty()) {
+            throw new BadRequestException("name", "Nombre inválido");
+        }
+        return slug;
     }
 
     private static CategoryResponse flat(Category c) {

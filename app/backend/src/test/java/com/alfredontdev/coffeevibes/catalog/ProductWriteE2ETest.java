@@ -293,4 +293,48 @@ class ProductWriteE2ETest {
         assertThat((String) JsonPath.read(read, "$.data.updatedAt"))
                 .isEqualTo(JsonPath.read(created, "$.data.updatedAt"));
     }
+
+    private void expectDetail(MockHttpServletRequestBuilder request, String field, String message) throws Exception {
+        mvc.perform(request)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.error.message").value("Datos inválidos"))
+            .andExpect(jsonPath("$.error.details[0].field").value(field))
+            .andExpect(jsonPath("$.error.details[0].message").value(message));
+    }
+
+    @Test
+    void createWithUnknownProductTypeIs400() throws Exception {
+        String body = """
+                {"name":"X","categoryId":%d,"productType":"otro","basePrice":1}
+                """.formatted(cafe.getId());
+
+        expectDetail(asAdmin(post("/products"), body), "productType", "Tipo de producto inválido");
+    }
+
+    @Test
+    void updateWithUnknownProductTypeIs400AndKeepsTheType() throws Exception {
+        Product p = products.save(product(cafe, "Latte", "bebida", "4.50"));
+
+        expectDetail(asAdmin(put("/products/" + p.getId()), "{\"productType\":\"otro\"}"),
+                "productType", "Tipo de producto inválido");
+
+        em.flush();
+        em.clear();
+        assertEquals("bebida", products.findDetailedById(p.getId()).orElseThrow().getProductType());
+    }
+
+    @Test
+    void createWithNegativeBasePriceIs400() throws Exception {
+        expectDetail(asAdmin(post("/products"), createBody("Latte", cafe.getId(), "-1")),
+                "basePrice", "Precio base no puede ser negativo");
+    }
+
+    @Test
+    void updateWithNegativeBasePriceIs400() throws Exception {
+        Product p = products.save(product(cafe, "Latte", "bebida", "4.50"));
+
+        expectDetail(asAdmin(put("/products/" + p.getId()), "{\"basePrice\":-1}"),
+                "basePrice", "Precio base no puede ser negativo");
+    }
 }

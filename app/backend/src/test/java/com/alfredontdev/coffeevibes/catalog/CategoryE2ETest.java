@@ -146,4 +146,26 @@ class CategoryE2ETest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }
+
+    @Test
+    void createWithANameWithoutLettersOrDigitsIs400() throws Exception {
+        mvc.perform(post("/categories").header("Authorization", admin())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"!!!\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.error.details[0].field").value("name"))
+            .andExpect(jsonPath("$.error.details[0].message").value("Nombre inválido"));
+    }
+
+    @Test
+    void updateToANameWithoutLettersOrDigitsIs400() throws Exception {
+        Category c = categories.save(category("Cafe", "cafe"));
+
+        mvc.perform(put("/categories/" + c.getId()).header("Authorization", admin())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"!!!\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.error.details[0].field").value("name"))
+            .andExpect(jsonPath("$.error.details[0].message").value("Nombre inválido"));
+    }
 }

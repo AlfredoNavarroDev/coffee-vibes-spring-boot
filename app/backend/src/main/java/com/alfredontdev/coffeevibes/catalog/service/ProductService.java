@@ -11,6 +11,7 @@ import com.alfredontdev.coffeevibes.catalog.repository.CategoryRepository;
 import com.alfredontdev.coffeevibes.catalog.repository.ProductRepository;
 import com.alfredontdev.coffeevibes.catalog.repository.ProductSpecifications;
 import com.alfredontdev.coffeevibes.shared.api.ApiResponse;
+import com.alfredontdev.coffeevibes.shared.error.BadRequestException;
 import com.alfredontdev.coffeevibes.shared.error.NotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -62,7 +63,7 @@ public class ProductService {
         product.setDescription(request.description());
         product.setImageUrl(request.imageUrl());
         product.setCategory(findCategory(request.categoryId()));
-        product.setProductType(request.productType());
+        product.setProductType(checkType(request.productType()));
         product.setHasSizes(Boolean.TRUE.equals(request.hasSizes()));
         product.setBasePrice(request.basePrice());
         product.setStock(request.stock() == null ? 0 : request.stock());
@@ -77,7 +78,7 @@ public class ProductService {
         if (request.description() != null) product.setDescription(request.description());
         if (request.imageUrl() != null) product.setImageUrl(request.imageUrl());
         if (request.categoryId() != null) product.setCategory(findCategory(request.categoryId()));
-        if (request.productType() != null) product.setProductType(request.productType());
+        if (request.productType() != null) product.setProductType(checkType(request.productType()));
         if (request.hasSizes() != null) product.setHasSizes(request.hasSizes());
         if (request.basePrice() != null) product.setBasePrice(request.basePrice());
         if (request.stock() != null) product.setStock(request.stock());
@@ -98,6 +99,13 @@ public class ProductService {
     public void delete(Integer id) {
         Product product = products.findForUpdateById(id).orElseThrow(ProductService::notFound);
         product.setIsActive(false);
+    }
+
+    private String checkType(String productType) {
+        if (!products.productTypeExists(productType)) {
+            throw new BadRequestException("productType", "Tipo de producto inválido");
+        }
+        return productType;
     }
 
     private Category findCategory(Integer id) {
