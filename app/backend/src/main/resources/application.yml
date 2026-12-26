@@ -5,6 +5,8 @@ spring:
     url: ${DB_URL}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed
   jpa:
     hibernate:
       ddl-auto: validate
@@ -31,6 +33,10 @@ springdoc:
     path: /api-docs
 
 app:
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+    name: ${ADMIN_NAME:}
   jwt:
     secret: ${JWT_SECRET:}
     expires-in: ${JWT_EXPIRES_IN:24h}

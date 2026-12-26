@@ -33,6 +33,10 @@ public class ProductModifier {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal extraPrice;
 
+    /** Retired modifiers stay in the table: past order lines reference them. */
+    @Column(nullable = false)
+    private Boolean isActive = true;
+
     public ProductModifier(Product product, String name, BigDecimal extraPrice) {
         this.product = product;
         this.name = name;

@@ -21,7 +21,7 @@ docs/superpowers/{specs,plans}/
 
 ## Stack
 
-Java 21 · Spring Boot 4.2.1 · Maven (`./mvnw`) · Spring Data JPA/Hibernate · Spring Security + JWT (jjwt 0.12.x) · Validation · Lombok · springdoc-openapi · JUnit 5 + Mockito + MockMvc · Testcontainers (PostgreSQL). Más adelante: `google-api-client` (login Google), `com.mercadopago:sdk-java` (pagos).
+Java 21 · Spring Boot 4.2.1 · Maven (`./mvnw`) · Spring Data JPA/Hibernate · Flyway · Spring Security + JWT (jjwt 0.12.x) · Validation · Lombok · springdoc-openapi · JUnit 5 + Mockito + MockMvc · Testcontainers (PostgreSQL). Más adelante: `google-api-client` (login Google), `com.mercadopago:sdk-java` (pagos).
 
 Package base: `com.alfredontdev.coffeevibes`. Package-by-feature, espejo de `modules/` de Express:
 `catalog/ users/ auth/ addresses/ orders/ payments/ shared/`. Cada módulo: `controller`, `service`, `repository`, `entity`, `dto`.
@@ -35,10 +35,13 @@ Package base: `com.alfredontdev.coffeevibes`. Package-by-feature, espejo de `mod
 - CORS: orígenes desde `CORS_ORIGIN` (coma-separados), match por prefijo, `credentials: true`.
 - Montos como `BigDecimal` `@Column(precision=10, scale=2)`.
 - Ante duda del contrato de un endpoint, leer el código en `app/legacy-backend-express/src/modules/<modulo>/` y el `prisma/schema.prisma`.
+- Express ya no es compatible con la base de datos: queda solo como referencia de contrato.
 
 ## Base de datos
 
-Postgres en Neon, esquema gestionado por **Prisma** (ya existente). Spring **no** crea el esquema: `ddl-auto=validate`, **sin Flyway**. `DATABASE_URL` de Express no sirve en JDBC: se separa en `DB_URL` (`jdbc:postgresql://host:5432/db?sslmode=require`), `DB_USER`, `DB_PASSWORD`. Otras env vars: `JWT_SECRET` (≥32 bytes), `JWT_EXPIRES_IN`, `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `GOOGLE_CLIENT_ID`, `CORS_ORIGIN`, `FRONTEND_URL`, `BACKEND_URL`. Nunca commitear `.env` ni credenciales.
+Postgres en Neon, sobre una base **nueva y vacía**. El esquema es de Spring y se gestiona con **Flyway**: `app/backend/src/main/resources/db/migration` (esquema) y `db/seed` (catálogo de ejemplo; la aplicación carga las dos, también en producción). `ddl-auto=validate`. Una migración aplicada no se edita: se agrega otra. Requiere PostgreSQL 15 o superior (`ON DELETE SET NULL (columna)`). Para migrar contra Neon usar la conexión directa (host sin `-pooler`). Diseño: `docs/superpowers/specs/2026-12-26-db-schema-flyway-design.md`.
+
+`DATABASE_URL` de Express no sirve en JDBC: se separa en `DB_URL` (`jdbc:postgresql://host:5432/db?sslmode=require`), `DB_USER`, `DB_PASSWORD`. Otras env vars: `JWT_SECRET` (≥32 bytes), `JWT_EXPIRES_IN`, `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `GOOGLE_CLIENT_ID`, `CORS_ORIGIN`, `FRONTEND_URL`, `BACKEND_URL` y, para crear el primer administrador, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (mínimo 8 caracteres) y `ADMIN_NAME` (opcional). Nunca commitear `.env` ni credenciales.
 
 ## Orden de migración (cada etapa testeada antes de la siguiente)
 
@@ -56,9 +59,9 @@ Fuera de alcance por ahora: despliegue a producción.
 - TDD: test que falla primero, luego implementación mínima.
 - Spring Boot 4 cambió paquetes (Jackson 3 = `tools.jackson.databind`; las anotaciones `com.fasterxml.jackson.annotation` siguen igual; test slices en `org.springframework.boot.<starter>.test.autoconfigure`). Si un import no resuelve, buscar el equivalente real en el jar; no cambiar el diseño.
 - YAGNI: no agregar dependencias ni código de etapas futuras.
-- Lanzar `NotFoundException`/`ConflictException`/`UnauthorizedException` (en `shared/error`) en vez de `new AppException(...)` repetido; añadir `BadRequestException` u otra excepción propia solo cuando haya un segundo uso.
+- Lanzar `NotFoundException`/`ConflictException`/`UnauthorizedException` o `BadRequestException` (en `shared/error`) en vez de `new AppException(...)` repetido; añadir otra excepción propia solo cuando haya un segundo uso.
 - Swagger UI en `/api/api-docs` y JSON OpenAPI en `/api/v3/api-docs` (el prefijo `/api` viene del context path).
-- Tests de integración y e2e corren contra el esquema real de Prisma: `PostgresTestContainerConfig` aplica `app/legacy-backend-express/prisma/migrations/*/migration.sql`. Las entidades usan identificadores entrecomillados (`globally_quoted_identifiers`) y `PhysicalNamingStrategyStandardImpl` para coincidir con Prisma.
+- Tests de integración y e2e corren contra Flyway sobre un PostgreSQL vacío (`PostgresTestContainerConfig`). Usan solo `db/migration`; `db/seed` se carga únicamente en `SeedCatalogTest`. Las entidades usan identificadores entrecomillados (`globally_quoted_identifiers`) y `PhysicalNamingStrategyStandardImpl`: el esquema conserva los nombres de Prisma.
 
 ## Versionado
 
@@ -72,7 +75,7 @@ Fuera de alcance por ahora: despliegue a producción.
 
 SemVer: PATCH = corrección de bug; MINOR = funcionalidad compatible; MAJOR = cambio que rompe el contrato o el despliegue. Se sube una vez por rama, no por commit.
 
-Backend durante la migración (la `2.0.0` reemplaza al Express `1.0.0`): `2.0.0-alpha.1` catalog, `alpha.2` users + auth, `alpha.3` addresses, `alpha.4` orders, `2.0.0-beta.1` payments, `2.0.0` cuando todo esté probado con el frontend. Correcciones dentro de una etapa ya cerrada suben un sufijo (`2.0.0-alpha.1.1`).
+Backend durante la migración (la `2.0.0` reemplaza al Express `1.0.0`): `2.0.0-alpha.1` catalog, `alpha.2` users + auth, `alpha.2.1` esquema con Flyway, `alpha.3` addresses, `alpha.4` orders, `2.0.0-beta.1` payments, `2.0.0` cuando todo esté probado con el frontend. Correcciones dentro de una etapa ya cerrada suben un sufijo (`2.0.0-alpha.1.1`).
 
 El frontend se versiona aparte (hoy `0.1.0`) y solo sube si se modifica.
 

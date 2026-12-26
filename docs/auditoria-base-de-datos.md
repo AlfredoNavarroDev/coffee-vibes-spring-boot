@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-26.
 
+**Estado 2026-12-26:** las secciones 2, 3, 4 y los tipos se aplicaron en V1 sobre una base nueva; la sección 1 sigue en `pendientes.md`. Las consultas sobre Neon corresponden a la base antigua. La sección "Plan propuesto" queda superada: Flyway se adoptó antes de `2.0.0`, sobre una base vacía y sin baseline de Prisma.
+
 ## Alcance y método
 
 - Revisado: `schema.prisma`, las migraciones de Prisma, los seeds y el acceso a datos de `users`, `catalog`, `orders` y `payments` en el backend Express.

@@ -160,4 +160,12 @@ class CategoryServiceTest {
             Locale.setDefault(previous);
         }
     }
+
+    @Test
+    void createRejectsANameWithoutLettersOrDigits() {
+        assertThatThrownBy(() -> service.create("!!!"))
+                .isInstanceOfSatisfying(AppException.class,
+                        e -> assertThat(e.status()).isEqualTo(HttpStatus.BAD_REQUEST));
+        verify(categories, never()).saveAndFlush(any());
+    }
 }

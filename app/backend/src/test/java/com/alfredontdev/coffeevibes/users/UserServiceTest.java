@@ -8,7 +8,7 @@ import com.alfredontdev.coffeevibes.users.entity.User;
 import com.alfredontdev.coffeevibes.users.repository.UserCounts;
 import com.alfredontdev.coffeevibes.users.repository.UserRepository;
 import com.alfredontdev.coffeevibes.users.service.UserService;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,8 +26,8 @@ class UserServiceTest {
     private static User user(int id) {
         User u = new User("u" + id + "@x.com", "U" + id, "secret-hash");
         u.setId(id);
-        u.setCreatedAt(LocalDateTime.of(2026, 1, 1, 10, 0));
-        u.setUpdatedAt(LocalDateTime.of(2026, 1, 2, 10, 0));
+        u.setCreatedAt(Instant.parse("2026-01-01T10:00:00Z"));
+        u.setUpdatedAt(Instant.parse("2026-01-02T10:00:00Z"));
         return u;
     }
 

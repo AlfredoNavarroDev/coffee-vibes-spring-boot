@@ -40,7 +40,7 @@ class UserRepositoryTest {
         assertThat(loaded.getCreatedAt()).isNotNull();
         assertThat(loaded.getUpdatedAt()).isNotNull();
         assertThat(users.findByGoogleId("g-1")).isPresent();
-        assertThat(users.findByEmail("ADMIN@x.com")).isEmpty();
+        assertThat(users.findByEmail("ADMIN@x.com")).map(User::getEmail).contains("admin@x.com");
     }
 
     @Test

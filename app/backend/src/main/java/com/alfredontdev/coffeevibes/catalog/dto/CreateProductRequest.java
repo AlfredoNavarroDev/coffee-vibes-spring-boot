@@ -1,5 +1,6 @@
 package com.alfredontdev.coffeevibes.catalog.dto;
 
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -15,5 +16,6 @@ public record CreateProductRequest(
         @NotBlank(message = "Tipo de producto requerido") String productType,
         Boolean hasSizes,
         @NotNull(message = "Precio base requerido")
+        @DecimalMin(value = "0", message = "Precio base no puede ser negativo")
         @Digits(integer = 8, fraction = 2, message = "Precio base requerido") BigDecimal basePrice,
         @Min(value = 0, message = "Stock debe ser entero >= 0") Integer stock) {}

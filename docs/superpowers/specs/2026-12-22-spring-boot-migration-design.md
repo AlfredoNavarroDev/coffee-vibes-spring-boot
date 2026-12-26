@@ -3,6 +3,8 @@
 **Fecha:** 2026-12-22
 **Estado:** Aprobado, pendiente de plan de implementación
 
+**Actualización 2026-12-26:** el esquema ya no lo gestiona Prisma sino Flyway, sobre una base vacía. Ver `2026-12-26-db-schema-flyway-design.md`, que prevalece en todo lo relativo a la base de datos (incluidos `Payment` 1:N y el estado `CANCELLED`).
+
 ## Propósito
 
 Migrar el backend de Coffee Vibes (actualmente Express.js + Prisma + PostgreSQL) a

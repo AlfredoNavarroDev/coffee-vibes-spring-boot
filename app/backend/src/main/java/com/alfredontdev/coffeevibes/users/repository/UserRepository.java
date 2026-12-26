@@ -1,16 +1,22 @@
 package com.alfredontdev.coffeevibes.users.repository;
 
+import com.alfredontdev.coffeevibes.users.entity.Role;
 import com.alfredontdev.coffeevibes.users.entity.User;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface UserRepository extends JpaRepository<User, Integer> {
 
-    Optional<User> findByEmail(String email);
+    /** lower() on both sides matches the unique index; findByEmailIgnoreCase would use upper() and skip it. */
+    @Query("select u from User u where lower(u.email) = lower(:email)")
+    Optional<User> findByEmail(@Param("email") String email);
 
     Optional<User> findByGoogleId(String googleId);
+
+    boolean existsByRole(Role role);
 
     /** Native because Order and Address have no entities until their own migration stages. */
     @Query(nativeQuery = true, value = """

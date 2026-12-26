@@ -4,7 +4,6 @@ import com.alfredontdev.coffeevibes.users.dto.UserListItem;
 import com.alfredontdev.coffeevibes.users.entity.User;
 import com.alfredontdev.coffeevibes.users.repository.UserCounts;
 import com.alfredontdev.coffeevibes.users.repository.UserRepository;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -37,6 +36,6 @@ public class UserService {
                 ? new UserListItem.Counts(0, 0)
                 : new UserListItem.Counts(c.getOrders(), c.getAddresses());
         return new UserListItem(u.getId(), u.getEmail(), u.getName(), u.getRole(), u.getPhone(), u.getGoogleId(),
-                u.getCreatedAt().toInstant(ZoneOffset.UTC), u.getUpdatedAt().toInstant(ZoneOffset.UTC), count);
+                u.getCreatedAt(), u.getUpdatedAt(), count);
     }
 }

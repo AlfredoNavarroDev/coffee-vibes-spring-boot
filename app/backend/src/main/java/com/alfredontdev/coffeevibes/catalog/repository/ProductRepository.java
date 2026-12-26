@@ -30,4 +30,8 @@ public interface ProductRepository extends JpaRepository<Product, Integer>, JpaS
 
     @Query("select p.category.id as categoryId, p.id as id from Product p where p.isActive = true order by p.id")
     List<ActiveProductRef> findActiveRefs();
+
+    /** "ProductType" is reference data with no entity of its own. */
+    @Query(nativeQuery = true, value = "select exists(select 1 from \"ProductType\" where \"code\" = :code)")
+    boolean productTypeExists(@Param("code") String code);
 }

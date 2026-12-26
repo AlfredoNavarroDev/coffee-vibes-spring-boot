@@ -144,6 +144,7 @@ class ProductServiceTest {
         Category cafe = category("Café", "cafe");
         cafe.setId(1);
         when(categories.findById(1)).thenReturn(Optional.of(cafe));
+        when(products.productTypeExists("bebida")).thenReturn(true);
         when(products.save(any(Product.class))).thenAnswer(i -> {
             Product p = i.getArgument(0);
             p.setId(7);
@@ -251,5 +252,17 @@ class ProductServiceTest {
         when(products.findForUpdateById(9)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.delete(9)).isInstanceOf(AppException.class);
+    }
+
+    @Test
+    void createRejectsAnUnknownProductType() {
+        CreateProductRequest request = new CreateProductRequest(
+                "Latte", null, null, 1, "otro", false, new BigDecimal("4.50"), 0);
+        when(categories.findById(1)).thenReturn(Optional.of(category("Café", "cafe")));
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOfSatisfying(AppException.class,
+                        e -> assertThat(e.details()).extracting(d -> d.field()).containsExactly("productType"));
+        verify(products, never()).save(any());
     }
 }
