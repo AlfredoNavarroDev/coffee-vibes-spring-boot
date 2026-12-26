@@ -16,6 +16,7 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,9 +25,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Not @Transactional on purpose: the race only exists across real, concurrent transactions. */
 @SpringBootTest
@@ -37,11 +41,14 @@ class AddressConcurrencyE2ETest {
 
     private static final int THREADS = 4;
     private static final int ROUNDS = 5;
+    private static final int TIMEOUT_SECONDS = 10;
 
     @Autowired MockMvc mvc;
     @Autowired JwtService jwt;
     @Autowired AddressRepository addresses;
     @Autowired UserRepository users;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager transactions;
 
     private User user;
     private String bearer;
@@ -66,16 +73,29 @@ class AddressConcurrencyE2ETest {
             for (MockHttpServletRequestBuilder request : requests) {
                 results.add(pool.submit(() -> {
                     barrier.await();
-                    return mvc.perform(request.header("Authorization", bearer)
-                                    .contentType(MediaType.APPLICATION_JSON))
-                            .andReturn().getResponse().getStatus();
+                    return send(request);
                 }));
             }
             List<Integer> statuses = new ArrayList<>();
-            for (Future<Integer> f : results) statuses.add(f.get());
+            for (Future<Integer> f : results) statuses.add(f.get(TIMEOUT_SECONDS, TimeUnit.SECONDS));
             return statuses;
         } finally {
             pool.shutdownNow();
+        }
+    }
+
+    private int send(MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request.header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON))
+                .andReturn().getResponse().getStatus();
+    }
+
+    /** Returns once the request has finished or some database session is waiting for a lock. */
+    private void awaitDoneOrBlocked(Future<?> request) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS);
+        while (!request.isDone()
+                && jdbc.queryForObject("select count(*) from pg_locks where not granted", Integer.class) == 0) {
+            assertThat(System.nanoTime()).as("request neither finished nor blocked").isLessThan(deadline);
+            Thread.onSpinWait();
         }
     }
 
@@ -98,19 +118,28 @@ class AddressConcurrencyE2ETest {
         }
     }
 
+    /** The test is the other writer and keeps its move uncommitted while the edit runs. */
     @Test
     void editingTheDefaultWhileMovingItDoesNotBringItBack() throws Exception {
-        for (int round = 0; round < ROUNDS; round++) {
-            addresses.deleteAll(addresses.findByUserIdOrderByIdDesc(user.getId()));
-            Integer old = addresses.save(new Address(user.getId(), "Uno", "Lima", null, true)).getId();
-            Integer next = addresses.save(new Address(user.getId(), "Dos", "Lima", null, false)).getId();
+        Integer old = addresses.save(new Address(user.getId(), "Uno", "Lima", null, true)).getId();
+        Integer next = addresses.save(new Address(user.getId(), "Dos", "Lima", null, false)).getId();
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<Integer> edit = new TransactionTemplate(transactions).execute(tx -> {
+                jdbc.queryForObject("select \"id\" from \"User\" where \"id\" = ? for update",
+                        Integer.class, user.getId());
+                jdbc.update("update \"Address\" set \"isDefault\" = false where \"id\" = ?", old);
+                jdbc.update("update \"Address\" set \"isDefault\" = true where \"id\" = ?", next);
+                Future<Integer> request = pool.submit(
+                        () -> send(put("/addresses/" + old).content("{\"street\":\"Editada\"}")));
+                awaitDoneOrBlocked(request);
+                return request;
+            });
 
-            List<Integer> statuses = simultaneously(List.of(
-                    put("/addresses/" + old).content("{\"street\":\"Editada\"}"),
-                    put("/addresses/" + next).content("{\"isDefault\":true}")));
-
-            assertThat(statuses).as("round %d", round).containsOnly(200);
-            assertThat(defaultIds()).as("round %d defaults", round).containsExactly(next);
+            assertThat(edit.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isEqualTo(200);
+            assertThat(defaultIds()).containsExactly(next);
+        } finally {
+            pool.shutdownNow();
         }
     }
 }
