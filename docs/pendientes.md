@@ -37,6 +37,7 @@ Registro vivo de lo que se difirió a propósito durante la migración. Se revis
 - **Imports sin ordenar** en `GlobalExceptionHandler` y nombres totalmente cualificados en algunos tests.
 - **Registro informa cualquier `DataIntegrityViolationException` como "El email ya está registrado" y no la loguea**, así que otra violación de restricción quedaría oculta. Se asumió que solo puede ser la carrera por el email. Tratar al endurecer el manejo de errores, antes de producción.
 - **Ningún test e2e prueba que el registro ignora `role` e `id` en el cuerpo.** Hoy `RegisterRequest` no tiene esos campos; falta el test que proteja contra una regresión. Añadirlo en la próxima etapa que toque `auth` o antes de producción.
+- **El mensaje de una `IOException` al verificar un token de Google se loguea sin sanear.** Un token con JSON malformado podría meter nombres de claves elegidos por el cliente en un `warn` (no valores ni el token). Detectado en la revisión final; tratar antes de producción.
 
 ### Diferencias de contrato aceptadas (revisar si el frontend las nota)
 - **Ruta desconocida sin token** responde 401; Express respondía 404.
