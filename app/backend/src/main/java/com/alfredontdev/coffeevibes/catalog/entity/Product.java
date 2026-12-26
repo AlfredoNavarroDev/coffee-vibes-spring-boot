@@ -25,6 +25,7 @@ import org.hibernate.annotations.BatchSize;
 @Getter
 @Setter
 @NoArgsConstructor
+@BatchSize(size = 50)
 public class Product {
 
     @Id
