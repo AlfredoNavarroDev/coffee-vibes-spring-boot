@@ -51,7 +51,7 @@ Fuera de alcance por ahora: despliegue a producción.
 
 ## Convenciones
 
-- Seguir la skill `spring-boot-pro` al tocar el backend (SOLID, DTOs con validation, excepciones propias, tests en 3 capas).
+- **Antes de escribir o modificar código Java**, invocar las skills `spring-boot-pro` (SOLID, DTOs con validation, excepciones propias, tests en 3 capas) y `ponytail` (el cambio más pequeño que resuelva completo, sin sobreingeniería). Aplica también a los subagentes: el controlador lo indica en cada encargo. Si chocan, mandan el spec y las convenciones de este archivo: `ponytail` no recorta validaciones, tests ni manejo de errores.
 - Tests por módulo: unit (Mockito sobre service), integración (`@DataJpaTest` + Testcontainers), e2e (`@SpringBootTest` + MockMvc). Requieren Docker corriendo.
 - TDD: test que falla primero, luego implementación mínima.
 - Spring Boot 4 cambió paquetes (Jackson 3 = `tools.jackson.databind`; las anotaciones `com.fasterxml.jackson.annotation` siguen igual; test slices en `org.springframework.boot.<starter>.test.autoconfigure`). Si un import no resuelve, buscar el equivalente real en el jar; no cambiar el diseño.
