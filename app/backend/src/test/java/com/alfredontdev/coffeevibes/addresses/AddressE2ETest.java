@@ -149,6 +149,9 @@ class AddressE2ETest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
                 .andExpect(jsonPath("$.error.message").value("No tienes permiso para acceder a esta direccion"));
+        mvc.perform(get("/addresses/" + id).header("Authorization",
+                        "Bearer " + jwt.generateToken(stranger.getId(), stranger.getEmail(), "ADMIN")))
+                .andExpect(status().isForbidden());
         mvc.perform(as(stranger, withBody(put("/addresses/" + id), "{\"street\":\"X\"}")))
                 .andExpect(status().isForbidden());
         mvc.perform(as(stranger, delete("/addresses/" + id)))
