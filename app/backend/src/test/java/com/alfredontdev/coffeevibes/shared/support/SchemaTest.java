@@ -7,6 +7,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -88,6 +89,41 @@ class SchemaTest {
     })
     void rejectsInvalidRows(String sql) {
         rejected(fill(sql));
+    }
+
+    /** The constraint name is asserted so a row cannot pass by breaking some other rule. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+        OrderItem_unitPrice_check            | insert into "OrderItem" ("orderId", "productId", "productName", "quantity", "unitPrice", "totalPrice") values ({order}, {product}, 'P', 1, -1, 0)
+        OrderItem_totalPrice_check           | insert into "OrderItem" ("orderId", "productId", "productName", "quantity", "unitPrice", "totalPrice") values ({order}, {product}, 'P', 1, 1, -1)
+        OrderItem_productName_check          | insert into "OrderItem" ("orderId", "productId", "productName", "quantity", "unitPrice", "totalPrice") values ({order}, {product}, ' ', 1, 1, 1)
+        OrderItemModifier_modifierName_check | insert into "OrderItemModifier" ("orderItemId", "modifierId", "modifierName", "extraPrice") values ({item}, {modifier}, ' ', 0)
+        OrderItemModifier_extraPrice_check   | insert into "OrderItemModifier" ("orderItemId", "modifierId", "modifierName", "extraPrice") values ({item}, {modifier}, 'm', -1)
+        Payment_amount_check                 | insert into "Payment" ("orderId", "amount") values ({order}, -1)
+        Order_deliveryFee_check              | insert into "Order" ("userId", "deliveryType", "subtotal", "deliveryFee", "total") values ({user}, 'LOCAL', 2, -1, 1)
+        Category_name_check                  | insert into "Category" ("name", "slug") values (' ', 'blank-name')
+        Category_name_key                    | insert into "Category" ("name", "slug") values ('Schema', 'another')
+        Category_slug_key                    | insert into "Category" ("name", "slug") values ('Another', 'schema')
+        ProductSize_productId_size_key       | insert into "ProductSize" ("productId", "size", "price") values ({product}, 'LARGE', 2)
+        User_googleId_key                    | insert into "User" ("email", "googleId") values ('second-google@x.com', 'google-1')
+        """)
+    void rejectsWithTheIntendedConstraint(String constraint, String sql) {
+        int order = localOrder();
+        int item = id("""
+                insert into "OrderItem" ("orderId", "productId", "productName", "quantity", "unitPrice", "totalPrice")
+                values (%d, %d, 'P', 1, 1, 1) returning "id"
+                """.formatted(order, product));
+        int modifier = id("""
+                insert into "ProductModifier" ("productId", "name") values (%d, 'seeded') returning "id"
+                """.formatted(product));
+        jdbc.update("insert into \"ProductSize\" (\"productId\", \"size\", \"price\") values (" + product + ", 'LARGE', 1)");
+        jdbc.update("update \"User\" set \"googleId\" = 'google-1' where \"id\" = " + user);
+        String filled = fill(sql).replace("{order}", "" + order).replace("{item}", "" + item)
+                .replace("{modifier}", "" + modifier);
+
+        assertThatThrownBy(() -> jdbc.update(filled))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("\"" + constraint + "\"");
     }
 
     @Test
