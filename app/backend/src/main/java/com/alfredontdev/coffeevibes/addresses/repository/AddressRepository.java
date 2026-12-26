@@ -12,8 +12,9 @@ public interface AddressRepository extends JpaRepository<Address, Integer> {
     List<Address> findByUserIdOrderByIdDesc(Integer userId);
 
     /**
-     * Runs immediately, before any pending insert or update, because the one-default index is not deferrable.
-     * {@code keepId} is the address being edited; pass 0 to unset every default (ids start at 1).
+     * Call it before setting isDefault on a managed entity or persisting a new default, because the one-default
+     * index is not deferrable. It does not clear the persistence context, so entities loaded earlier keep their
+     * old isDefault. Pass keepId 0 to unset all.
      */
     @Modifying
     @Query("update Address a set a.isDefault = false "
