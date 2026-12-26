@@ -25,6 +25,7 @@ public class ProductMapper {
                 .map(s -> new SizeResponse(s.getId(), p.getId(), s.getSize(), money(s.getPrice())))
                 .toList();
         List<ModifierResponse> modifiers = p.getModifiers().stream()
+                .filter(ProductModifier::getIsActive)
                 .sorted(Comparator.comparing(ProductModifier::getId))
                 .map(m -> new ModifierResponse(m.getId(), p.getId(), m.getName(), money(m.getExtraPrice())))
                 .toList();
