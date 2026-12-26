@@ -42,8 +42,9 @@ Postgres en Neon, esquema gestionado por **Prisma** (ya existente). Spring **no*
 
 ## Orden de migración (cada etapa testeada antes de la siguiente)
 
-1. **shared** — Plan 1 (`2026-12-22-plan-1-shared-skeleton.md`): config por profile, health, errores, JWT, Security, CORS, Swagger, Dockerfile. **En ejecución** en rama `feat/shared-skeleton`.
-2. catalog → 3. users + auth → 4. addresses → 5. orders → 6. payments. Cada una tendrá su propio plan, escrito cuando la anterior esté lista.
+1. **shared** — Plan 1 (`2026-12-22-plan-1-shared-skeleton.md`): config por profile, health, errores, JWT, Security, CORS, Swagger, Dockerfile. **Listo** (mergeado).
+2. **catalog** — Plan 2 (`2026-12-22-plan-2-catalog.md`): productos y categorías. **Listo.**
+3. users + auth → 4. addresses → 5. orders → 6. payments. Cada una tendrá su propio plan, escrito cuando la anterior esté lista.
 
 Fuera de alcance por ahora: despliegue a producción.
 
@@ -54,7 +55,25 @@ Fuera de alcance por ahora: despliegue a producción.
 - TDD: test que falla primero, luego implementación mínima.
 - Spring Boot 4 cambió paquetes (Jackson 3 = `tools.jackson.databind`; las anotaciones `com.fasterxml.jackson.annotation` siguen igual; test slices en `org.springframework.boot.<starter>.test.autoconfigure`). Si un import no resuelve, buscar el equivalente real en el jar; no cambiar el diseño.
 - YAGNI: no agregar dependencias ni código de etapas futuras.
+- Lanzar `NotFoundException`/`ConflictException` (en `shared/error`) en vez de `new AppException(...)` repetido; añadir `UnauthorizedException`/`BadRequestException` solo cuando haya un segundo uso.
 - Swagger UI en `/api/api-docs` y JSON OpenAPI en `/api/v3/api-docs` (el prefijo `/api` viene del context path).
+- Tests de integración y e2e corren contra el esquema real de Prisma: `PostgresTestContainerConfig` aplica `app/legacy-backend-express/prisma/migrations/*/migration.sql`. Las entidades usan identificadores entrecomillados (`globally_quoted_identifiers`) y `PhysicalNamingStrategyStandardImpl` para coincidir con Prisma.
+
+## Versionado
+
+**Regla:** todo cambio de código o configuración actualiza la versión de lo que toca, en la misma rama que el cambio. Cambios solo de documentación o tests no suben versión.
+
+| Qué cambia | Dónde se actualiza |
+|---|---|
+| Backend | `app/backend/pom.xml` y `OpenApiConfig.java` (deben coincidir) |
+| Frontend | `app/frontend/package.json` y su lockfile |
+| Repo/proyecto | tag de git `vX.Y.Z`, igual a la versión del backend; se crea tras el merge a `main` y solo si el usuario lo pide |
+
+SemVer: PATCH = corrección de bug; MINOR = funcionalidad compatible; MAJOR = cambio que rompe el contrato o el despliegue. Se sube una vez por rama, no por commit.
+
+Backend durante la migración (la `2.0.0` reemplaza al Express `1.0.0`): `2.0.0-alpha.1` catalog, `alpha.2` users + auth, `alpha.3` addresses, `alpha.4` orders, `2.0.0-beta.1` payments, `2.0.0` cuando todo esté probado con el frontend. Correcciones dentro de una etapa ya cerrada suben un sufijo (`2.0.0-alpha.1.1`).
+
+El frontend se versiona aparte (hoy `0.1.0`) y solo sube si se modifica.
 
 ## Reglas de trabajo con git
 

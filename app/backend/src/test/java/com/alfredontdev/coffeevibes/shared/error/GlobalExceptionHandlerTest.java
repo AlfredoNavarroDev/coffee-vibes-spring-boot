@@ -1,7 +1,9 @@
 package com.alfredontdev.coffeevibes.shared.error;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -55,6 +57,24 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/app")
         void app() { throw new AppException(HttpStatus.NOT_FOUND, "NOT_FOUND", "No existe"); }
 
+        @GetMapping("/conflict")
+        void conflict() { throw new ConflictException("Ya existe"); }
+
+        @GetMapping("/dup")
+        void dup() {
+            throw new org.springframework.dao.DataIntegrityViolationException(
+                    "ERROR: duplicate key value violates unique constraint \"Category_slug_key\"");
+        }
+
+        @GetMapping(value = "/json-only", produces = "application/json")
+        void jsonOnly() {}
+
+        @GetMapping("/header")
+        void header(@org.springframework.web.bind.annotation.RequestHeader("X-Needed") String h) {}
+
+        @PostMapping(value = "/part", consumes = "multipart/form-data")
+        void part(@org.springframework.web.bind.annotation.RequestPart("file") String file) {}
+
         @GetMapping("/boom")
         void boom() { throw new IllegalStateException("secreto interno"); }
 
@@ -94,6 +114,15 @@ class GlobalExceptionHandlerTest {
             .andExpect(jsonPath("$.error.code").value("NOT_FOUND"))
             .andExpect(jsonPath("$.error.message").value("No existe"))
             .andExpect(jsonPath("$.error.details").doesNotExist());
+    }
+
+    @Test
+    void conflictExceptionRendersAs409Envelope() throws Exception {
+        mvc.perform(get("/conflict"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("CONFLICT"))
+            .andExpect(jsonPath("$.error.message").value("Ya existe"));
     }
 
     @Test
@@ -182,5 +211,38 @@ class GlobalExceptionHandlerTest {
             .andExpect(status().isInternalServerError())
             .andExpect(jsonPath("$.error.code").value("INTERNAL_ERROR"))
             .andExpect(jsonPath("$.error.message").value("Error interno del servidor"));
+    }
+
+    @Test
+    void dataIntegrityViolationIs409WithoutLeakingConstraint() throws Exception {
+        mvc.perform(get("/dup"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("CONFLICT"))
+            .andExpect(jsonPath("$.error.message").value("Conflicto con datos existentes"));
+    }
+
+    @Test
+    void notAcceptableIs406JsonEnvelopeEvenWhenClientAsksXml() throws Exception {
+        mvc.perform(get("/json-only").accept(MediaType.APPLICATION_XML))
+            .andExpect(status().isNotAcceptable())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("NOT_ACCEPTABLE"))
+            .andExpect(jsonPath("$.error.message").value("Not Acceptable"));
+    }
+
+    @Test
+    void missingRequiredHeaderIs400() throws Exception {
+        mvc.perform(get("/header"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void missingRequiredPartIs400() throws Exception {
+        mvc.perform(multipart("/part").file(new org.springframework.mock.web.MockMultipartFile("other", "x".getBytes())))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"));
     }
 }
