@@ -75,6 +75,12 @@ Backend durante la migración (la `2.0.0` reemplaza al Express `1.0.0`): `2.0.0-
 
 El frontend se versiona aparte (hoy `0.1.0`) y solo sube si se modifica.
 
+## Pendientes
+
+`docs/pendientes.md` registra lo que se difirió a propósito (deuda técnica, diferencias de contrato aceptadas, riesgos de producción).
+
+**Norma:** al cerrar cada módulo, antes de abrir el PR final, revisar ese archivo: validar cada ítem abierto contra el código actual, pasar a "Resueltos" lo que ya se cerró (con commit o PR), descartar con motivo lo que ya no aplica, y registrar lo nuevo que haya surgido (qué es, por qué se difirió, en qué etapa tratarlo). Actualizar la fecha de "Última revisión". Es un cambio solo de documentación: no sube versión. Al empezar una etapa, leerlo para ver qué ítems le tocan.
+
 ## Reglas de trabajo con git
 
 - **Commits sin coautor**: nunca agregar `Co-Authored-By` ni líneas de atribución a mensajes de commit (instrucción explícita del usuario).
