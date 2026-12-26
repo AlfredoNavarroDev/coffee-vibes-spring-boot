@@ -2,9 +2,12 @@ package com.alfredontdev.coffeevibes.auth.service;
 
 import com.alfredontdev.coffeevibes.auth.dto.AuthResponse;
 import com.alfredontdev.coffeevibes.auth.dto.AuthUser;
+import com.alfredontdev.coffeevibes.auth.dto.GoogleLoginRequest;
 import com.alfredontdev.coffeevibes.auth.dto.LoginRequest;
 import com.alfredontdev.coffeevibes.auth.dto.ProfileResponse;
 import com.alfredontdev.coffeevibes.auth.dto.RegisterRequest;
+import com.alfredontdev.coffeevibes.auth.google.GoogleIdentity;
+import com.alfredontdev.coffeevibes.auth.google.GoogleTokenVerifier;
 import com.alfredontdev.coffeevibes.shared.error.ConflictException;
 import com.alfredontdev.coffeevibes.shared.error.NotFoundException;
 import com.alfredontdev.coffeevibes.shared.error.UnauthorizedException;
@@ -25,11 +28,14 @@ public class AuthService {
     private final UserRepository users;
     private final PasswordEncoder passwords;
     private final JwtService jwt;
+    private final GoogleTokenVerifier google;
 
-    public AuthService(UserRepository users, PasswordEncoder passwords, JwtService jwt) {
+    public AuthService(UserRepository users, PasswordEncoder passwords, JwtService jwt,
+            GoogleTokenVerifier google) {
         this.users = users;
         this.passwords = passwords;
         this.jwt = jwt;
+        this.google = google;
     }
 
     public AuthResponse register(RegisterRequest request) {
@@ -49,6 +55,38 @@ public class AuthService {
                 .filter(u -> u.getPassword() != null && passwords.matches(request.password(), u.getPassword()))
                 .orElseThrow(() -> new UnauthorizedException("Credenciales inválidas"));
         return session(user);
+    }
+
+    public AuthResponse googleLogin(GoogleLoginRequest request) {
+        GoogleIdentity identity = google.verify(request.credential());
+        try {
+            return session(resolve(identity));
+        } catch (DataIntegrityViolationException e) {
+            return session(resolve(identity)); // a concurrent first login won: read what it wrote
+        }
+    }
+
+    private User resolve(GoogleIdentity identity) {
+        return users.findByGoogleId(identity.googleId())
+                .orElseGet(() -> users.findByEmail(identity.email())
+                        .map(existing -> link(existing, identity.googleId()))
+                        .orElseGet(() -> create(identity)));
+    }
+
+    /**
+     * Register does not verify emails, so whoever set this password may not own the address.
+     * Google does prove ownership: drop the password so a pre-registered account cannot be kept.
+     */
+    private User link(User user, String googleId) {
+        user.setGoogleId(googleId);
+        user.setPassword(null);
+        return users.saveAndFlush(user);
+    }
+
+    private User create(GoogleIdentity identity) {
+        User user = new User(identity.email(), identity.name(), null);
+        user.setGoogleId(identity.googleId());
+        return users.saveAndFlush(user);
     }
 
     public ProfileResponse profile(Integer userId) {

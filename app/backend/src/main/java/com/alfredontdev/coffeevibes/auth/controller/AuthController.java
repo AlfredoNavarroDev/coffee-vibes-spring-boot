@@ -1,6 +1,7 @@
 package com.alfredontdev.coffeevibes.auth.controller;
 
 import com.alfredontdev.coffeevibes.auth.dto.AuthResponse;
+import com.alfredontdev.coffeevibes.auth.dto.GoogleLoginRequest;
 import com.alfredontdev.coffeevibes.auth.dto.LoginRequest;
 import com.alfredontdev.coffeevibes.auth.dto.ProfileResponse;
 import com.alfredontdev.coffeevibes.auth.dto.RegisterRequest;
@@ -36,6 +37,11 @@ public class AuthController {
     @PostMapping("/login")
     public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         return ApiResponse.ok(service.login(request), "Login exitoso");
+    }
+
+    @PostMapping("/google")
+    public ApiResponse<AuthResponse> google(@Valid @RequestBody GoogleLoginRequest request) {
+        return ApiResponse.ok(service.googleLogin(request), "Login con Google exitoso");
     }
 
     @GetMapping("/me")
