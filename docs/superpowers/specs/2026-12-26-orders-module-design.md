@@ -1,7 +1,7 @@
 # Módulo orders — Diseño
 
 **Fecha:** 2026-12-26
-**Estado:** Diseño aprobado; spec pendiente de revisión
+**Estado:** Aprobado
 **Versión:** `3.0.0-alpha.4`
 
 ## Propósito
