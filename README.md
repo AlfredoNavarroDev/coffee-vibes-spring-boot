@@ -16,18 +16,18 @@ Esta es la tercera generación de Coffee Vibes. La versión mayor identifica la 
 
 ## Estado de la migración
 
-Versión actual del backend: `3.0.0-alpha.2.1`.
+Versión actual del backend: `3.0.0-alpha.3`.
 
 | Etapa | Módulos | Estado |
 |-------|---------|--------|
 | 1 | `shared`: configuración, health, errores, JWT, seguridad, CORS, Swagger, Docker | Completada |
 | 2 | `catalog`: productos y categorías | Completada |
 | 3 | `users` + `auth`: registro, login, Google, perfil, listado de usuarios | Completada |
-| 4 | `addresses` | Pendiente |
+| 4 | `addresses`: direcciones de entrega y dirección por defecto | Completada |
 | 5 | `orders` | Pendiente |
 | 6 | `payments` (Mercado Pago) | Pendiente |
 
-El backend Spring todavía no expone direcciones, pedidos ni pagos, así que el flujo de compra del frontend no funciona completo contra él. El backend Express original se conserva solo como referencia de contrato: ya no es compatible con la base de datos.
+El backend Spring todavía no expone pedidos ni pagos, así que el flujo de compra del frontend no funciona completo contra él. El backend Express original se conserva solo como referencia de contrato: ya no es compatible con la base de datos.
 
 ## Stack
 
@@ -51,6 +51,7 @@ El backend Spring todavía no expone direcciones, pedidos ni pagos, así que el 
 │   │       ├── auth/              # Registro, login, Google
 │   │       ├── users/             # Usuarios
 │   │       ├── catalog/           # Productos y categorías
+│   │       ├── addresses/         # Direcciones de entrega
 │   │       └── shared/            # Seguridad, errores, configuración, health
 │   ├── frontend/                  # Next.js
 │   └── legacy-backend-express/    # Backend original: solo referencia de contrato
@@ -69,6 +70,7 @@ Todas las rutas van bajo `/api`.
 | `GET /health` | Público |
 | `POST /auth/register`, `/auth/login`, `/auth/google` | Público |
 | `GET /auth/me` | Autenticado |
+| `GET /addresses`, `/addresses/{id}`, `POST /addresses`, `PUT` y `DELETE /addresses/{id}` | Autenticado, solo las propias |
 | `GET /products`, `/products/{id}`, `/categories` | Público |
 | `POST /products`, `PUT /products/{id}`, `PATCH /products/{id}/stock`, `DELETE /products/{id}` | `ADMIN` |
 | `POST /categories`, `PUT /categories/{id}` | `ADMIN` |

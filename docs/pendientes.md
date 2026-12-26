@@ -2,7 +2,7 @@
 
 Registro vivo de lo que se difirió a propósito durante la migración. Se revisa al cerrar cada módulo (ver la norma en `CLAUDE.md`, sección "Pendientes"): cada ítem se valida contra el código actual, se marca como resuelto, sigue abierto o se descarta, y se agregan los nuevos que hayan surgido.
 
-**Última revisión:** 2026-12-26, tras pasar el esquema a Flyway.
+**Última revisión:** 2026-12-26, tras cerrar `addresses`.
 
 ## Cómo mantener este archivo
 
@@ -12,14 +12,6 @@ Registro vivo de lo que se difirió a propósito durante la migración. Se revis
 - Antes de marcar algo como resuelto, comprobarlo en el código o con un test, no de memoria.
 
 ## Abiertos
-
-### Para la etapa `addresses`
-Diferido porque el módulo `addresses` todavía no existe en Spring.
-
-- Desmarcar la dirección default anterior y marcar la nueva en la misma transacción: el índice único parcial rechaza dos defaults y Express lo hacía sin transacción. Cubrir la carrera (409 o reintento).
-- El `UPDATE` que desmarca la default anterior debe ejecutarse antes de insertar o actualizar la nueva: el índice único parcial no es diferible y, con ids `IDENTITY`, Hibernate inserta al hacer `persist`, antes de los updates pendientes (usar un `@Modifying` `UPDATE` previo o `flush()`).
-- Validar calle y ciudad no vacías en el DTO; la base ya lo exige.
-- Responder sin `createdAt`, como hoy lo espera el frontend (la columna existe y no se expone).
 
 ### Para la etapa `orders`
 Diferido porque el módulo `orders` todavía no existe en Spring.
@@ -32,6 +24,7 @@ Diferido porque el módulo `orders` todavía no existe en Spring.
 - **Media:** cancelación y vencimiento de pedidos `PENDING`. `CANCELLED` existe en la base, pero la API no lo asigna ni lo acepta hasta que el frontend lo conozca.
 - Copiar dirección, nombre de producto, tamaño y nombre de modificador al crear el pedido, y construir `address`, `product.name`, `productSize` y `modifier.name` de la respuesta desde esas copias, también si la dirección se borró (`addressId` en `null`).
 - Paginar el listado de pedidos si el contrato lo permite.
+- Leer la dirección, al crear el pedido, bajo `UserRepository.lockById` (o con un lock sobre la fila). Sin él se puede copiar texto desactualizado mientras hay una edición en curso, o responder un 409 genérico si la dirección se borra a la vez.
 
 ### Para la etapa `payments`
 Diferido porque el módulo `payments` todavía no existe en Spring.
@@ -58,16 +51,17 @@ Diferido porque el módulo `payments` todavía no existe en Spring.
 - **El listado de usuarios (`GET /users`) no tiene paginación** (sección 4 de la auditoría). Se difirió porque paginar cambia el contrato que consume el frontend y con el volumen actual no se nota. Tratar antes de producción.
 - **El handler genérico de `ErrorResponse` no loguea los 5xx.** Casos como `MissingPathVariableException` darían 500 con código `INTERNAL_SERVER_ERROR` y mensaje en inglés, sin traza. Loguear en `error` y mapear 500 a `INTERNAL_ERROR` con el mensaje en español. Se difirió porque ningún endpoint actual provoca esos casos.
 - **Faltan tests** del 503 (`AsyncRequestTimeoutException`), del header `Allow` en un 405 y de una carrera en `update` de categorías. Se difirió porque son caminos secundarios: el 503 y el `Allow` los pone Spring, y el `update` se apoya en la misma restricción única que sí se prueba en la creación. Añadirlos antes de producción.
-- **Tests de concurrencia usan `deleteAll()`** sobre tablas compartidas y tardan unos 30 s cada uno. Cuando existan módulos con FK a productos o categorías, cambiar a limpieza por ids creados. Se difirió porque los módulos con esas FK todavía no existen en Spring.
+- **Los tests de concurrencia de `catalog` usan `deleteAll()`** sobre tablas compartidas y tardan unos 30 s cada uno. Los de `addresses` ya limpian solo lo que crean; los de `catalog` deben cambiarse en `orders`, cuando haya filas con FK a productos. Se difirió porque todavía no existen esas filas desde Spring.
 - **Imports sin ordenar** en `GlobalExceptionHandler` y nombres totalmente cualificados en algunos tests. Se difirió porque es solo estilo. Ordenarlos al volver a tocar esos archivos.
 - **Registro informa cualquier `DataIntegrityViolationException` como "El email ya está registrado" y no la loguea**, así que otra violación de restricción quedaría oculta. Se asumió que solo puede ser la carrera por el email. Tratar al endurecer el manejo de errores, antes de producción.
 - **Ningún test e2e prueba que el registro ignora `role` e `id` en el cuerpo.** Hoy `RegisterRequest` no tiene esos campos; falta el test que proteja contra una regresión. Añadirlo en la próxima etapa que toque `auth` o antes de producción.
-- **Los nombres formados solo por espacios Unicode pasan la validación Java** y pueden chocar con el `CHECK` de la base, que respondería un 409 genérico en lugar de 400. Es un caso límite. Tratar al endurecer la validación, antes de producción.
+- **Los nombres, y la calle y la ciudad de las direcciones, formados solo por espacios Unicode (por ejemplo `U+3000`) pasan la validación Java** y pueden chocar con el `CHECK` de la base, que respondería un 409 genérico en lugar de 400. Es un caso límite. Tratar al endurecer la validación, antes de producción.
 - **Falta un test del login con Google que vincule una cuenta cuyo email difiere solo en mayúsculas.** La búsqueda por email está probada, pero no este camino. Se difirió porque el cambio del esquema no tocó la lógica de vinculación. Añadirlo en la próxima etapa que toque `auth`.
 - **Los casos antiguos de `SchemaTest` (`rejectsInvalidRows` y los tests sueltos) no comprueban qué restricción falló**, así que una fila podría rechazarse por otra regla. Los casos nuevos sí lo hacen. Se difirió porque los tests pasan y es una mejora de precisión, no un fallo conocido. Unificarlos cuando se vuelva a tocar el esquema.
 - **El catálogo de ejemplo (`db/seed`) también se carga en producción.** Se mantuvo así para que una base vacía quede utilizable. Decidir antes del primer arranque contra la base definitiva; una vez aplicada V2 en una base, quitar `db/seed` de las ubicaciones requiere tratar su historial de Flyway.
 - **`ProductService.update` comprueba `productType` después de aplicar otros cambios**, lo que puede provocar un `UPDATE` intermedio por auto-flush (la transacción se revierte igual). Se difirió porque no afecta al resultado. Mover la comprobación antes de los setters al volver a tocar el servicio.
 - **El mensaje de una `IOException` al verificar un token de Google se loguea sin sanear.** Un token con JSON malformado podría meter nombres de claves elegidos por el cliente en un `warn` (no valores ni el token). Se difirió porque solo llega al log y se detectó en una revisión final, con la etapa ya cerrada; tratar antes de producción.
+- **La carrera de edición de direcciones espera a que haya cualquier bloqueo pendiente** (`pg_locks`) y, si falla, no espera al hilo de la petición antes de limpiar. Podría dar resultados confusos si otro test compartiera la base a la vez; hoy no ocurre. Tratar antes de producción.
 
 ### Diferencias de contrato aceptadas (revisar si el frontend las nota)
 - **Ruta desconocida sin token** responde 401; Express respondía 404.
@@ -75,11 +69,17 @@ Diferido porque el módulo `payments` todavía no existe en Spring.
 - **`PUT` sin cambios** no actualiza `updatedAt` (Prisma sí lo haría).
 - **`/categories`** no tiene handlers de `DELETE` ni `PATCH`.
 - **Cambios de contrato del esquema propio:** emails sin distinguir mayúsculas, 400 para `productType` desconocido, `basePrice` negativo y nombres de categoría sin letras ni números, y los modificadores inactivos ya no aparecen en las respuestas de productos. La tabla está en `superpowers/specs/2026-12-26-db-schema-flyway-design.md`, sección "Contrato de la API".
+- **Direcciones:** calle o ciudad solo con espacios responde 400, `userId` e `id` en el cuerpo se ignoran y `"reference": null` en `PUT` no cambia nada (Express respondía 400). Express también respondía 400 a `"reference": null` o `"isDefault": null` en `POST` y a `"isDefault": null` en `PUT`; Spring los acepta.
 
 ## Resueltos
 
 | Ítem | Fecha | Cierre |
 |---|---|---|
+| Test de que un `ADMIN` recibe 403 sobre la dirección de otro usuario | 2026-12-26 | `6db2552` |
+| Desmarcar la dirección default anterior y marcar la nueva en la misma transacción, con la carrera cubierta | 2026-12-26 | `69023ed` (tests de carrera en `4f1746c` y `47918f0`) |
+| El `UPDATE` que desmarca la default anterior se ejecuta antes de insertar o actualizar la nueva | 2026-12-26 | `69023ed` |
+| Calle y ciudad no vacías validadas en el DTO | 2026-12-26 | `69023ed` |
+| La respuesta de direcciones no expone `createdAt` | 2026-12-26 | `69023ed` |
 | `ADMIN_EMAIL` se valida con el mismo patrón que el login; un formato inválido detiene el arranque | 2026-12-26 | `fix(users)` en `feat/db-schema` |
 | Los emails distinguían mayúsculas (`A@x.com` y `a@x.com` eran dos cuentas) | 2026-12-26 | `0ddc696` |
 | La ruta de migraciones en los tests dependía del directorio de trabajo (ahora las aplica Flyway desde el classpath) | 2026-12-26 | `a7d62c4` |
