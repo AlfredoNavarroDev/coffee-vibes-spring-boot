@@ -91,6 +91,7 @@ class AddressServiceTest {
         assertThat(created.isDefault()).isFalse();
         assertThat(created.reference()).isNull();
         assertThat(created.userId()).isEqualTo(OWNER);
+        verify(users).lockById(OWNER);
         verify(addresses, never()).unsetDefault(anyInt(), anyInt());
     }
 
@@ -98,8 +99,9 @@ class AddressServiceTest {
     void createAsDefaultLocksThenUnsetsThenInserts() {
         saveReturnsArgument();
 
-        service.create(OWNER, new CreateAddressRequest("Calle", "Lima", null, true));
+        AddressResponse created = service.create(OWNER, new CreateAddressRequest("Calle", "Lima", null, true));
 
+        assertThat(created.isDefault()).isTrue();
         InOrder order = inOrder(users, addresses);
         order.verify(users).lockById(OWNER);
         order.verify(addresses).unsetDefault(OWNER, 0);
@@ -140,6 +142,7 @@ class AddressServiceTest {
 
         InOrder order = inOrder(users, addresses);
         order.verify(users).lockById(OWNER);
+        order.verify(addresses).findById(10);
         order.verify(addresses).delete(stored);
     }
 }
