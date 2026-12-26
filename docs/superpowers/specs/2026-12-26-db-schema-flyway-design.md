@@ -62,7 +62,7 @@ No se agrega un único de "un solo pago aprobado por pedido": si Mercado Pago co
 
 ## V2: catálogo de ejemplo
 
-`db/seed/V2__sample_catalog.sql`: las cinco categorías, los diez productos, sus tamaños y modificadores de `prisma/seed-local.js`. Sin usuarios, contraseñas, direcciones ni pedidos. No fija ids: resuelve las relaciones por slug y nombre para no desfasar las secuencias.
+`db/seed/V2__sample_catalog.sql`: las cinco categorías, los diez productos, sus tamaños y modificadores de `prisma/seed.js`. Sin usuarios, contraseñas, direcciones ni pedidos. No fija ids: resuelve las relaciones por slug y nombre para no desfasar las secuencias.
 
 ## Primer administrador
 

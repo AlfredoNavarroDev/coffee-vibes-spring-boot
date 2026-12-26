@@ -6,7 +6,7 @@ Este repositorio es la migración del backend de **Express + Prisma** a **Spring
 
 ## Estado de la migración
 
-Versión actual del backend: `2.0.0-alpha.2`.
+Versión actual del backend: `2.0.0-alpha.2.1`.
 
 | Etapa | Módulos | Estado |
 |-------|---------|--------|
@@ -17,7 +17,7 @@ Versión actual del backend: `2.0.0-alpha.2`.
 | 5 | `orders` | Pendiente |
 | 6 | `payments` (Mercado Pago) | Pendiente |
 
-El backend Spring todavía no expone direcciones, pedidos ni pagos, así que el flujo de compra del frontend no funciona completo contra él. El backend Express original se conserva como referencia.
+El backend Spring todavía no expone direcciones, pedidos ni pagos, así que el flujo de compra del frontend no funciona completo contra él. El backend Express original se conserva solo como referencia de contrato: ya no es compatible con la base de datos.
 
 ## Stack
 
@@ -25,7 +25,7 @@ El backend Spring todavía no expone direcciones, pedidos ni pagos, así que el 
 |------|-----------|
 | Frontend | Next.js 16 · React 19 · Tailwind v4 · Zustand · React Hook Form |
 | Backend | Java 21 · Spring Boot 4 · Spring Data JPA/Hibernate · Maven |
-| Base de datos | PostgreSQL (Neon), esquema gestionado con Prisma |
+| Base de datos | PostgreSQL 15+ (Neon), esquema gestionado con Flyway |
 | Auth | Spring Security + JWT (jjwt) · login con Google |
 | Documentación de API | springdoc-openapi (Swagger UI) |
 | Tests | JUnit 5 · Mockito · MockMvc · Testcontainers |
@@ -43,7 +43,7 @@ El backend Spring todavía no expone direcciones, pedidos ni pagos, así que el 
 │   │       ├── catalog/           # Productos y categorías
 │   │       └── shared/            # Seguridad, errores, configuración, health
 │   ├── frontend/                  # Next.js
-│   └── legacy-backend-express/    # Backend original: contrato de referencia y migraciones Prisma
+│   └── legacy-backend-express/    # Backend original: solo referencia de contrato
 └── docs/
     ├── superpowers/               # Especificaciones y planes por etapa
     ├── pendientes.md              # Deuda técnica y decisiones diferidas
@@ -80,16 +80,14 @@ Los comandos usan sintaxis Bash (en Windows, Git Bash).
 
 ### 1. Base de datos
 
-Spring no crea el esquema (`ddl-auto=validate`): hay que aplicar antes las migraciones de Prisma.
+El backend crea el esquema con Flyway al arrancar, así que basta un PostgreSQL vacío.
 
 ```bash
 docker run -d --name coffeevibes-db -p 5432:5432 \
   -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=coffeevibes postgres:16
-
-cd app/legacy-backend-express
-npm ci
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/coffeevibes npx prisma migrate deploy
 ```
+
+Flyway no migra una base que ya tiene tablas y no tiene su historial. Si la base local se creó antes con las migraciones de Prisma, hay que usar una nueva.
 
 ### 2. Backend (http://localhost:3000)
 
@@ -111,7 +109,7 @@ npm run dev
 
 ## Levantar con Docker Compose
 
-Compose levanta backend y frontend, pero **no incluye PostgreSQL**: la base de datos debe existir y tener el esquema aplicado.
+Compose levanta backend y frontend, pero **no incluye PostgreSQL**: la base de datos debe existir; el backend crea el esquema.
 
 ```bash
 cp app/backend/.env.example app/backend/.env   # y completar los valores
@@ -120,6 +118,19 @@ docker compose up --build
 ```
 
 El backend usa el perfil `prod` dentro del contenedor. Para el login con Google en el frontend, definir `NEXT_PUBLIC_GOOGLE_CLIENT_ID` en el entorno o en `app/.env` antes de construir.
+
+## Conectar una base vacía de Neon
+
+Requiere PostgreSQL 15 o superior.
+
+1. Crear una base **nueva** en Neon. No reutilizar la de Express: Flyway se niega a migrar una base con tablas y el arranque falla.
+2. Copiar la cadena de **conexión directa** (host sin `-pooler`): Flyway toma un bloqueo de sesión que el pooler en modo transacción no garantiza.
+3. Definir las variables:
+   - `DB_URL=jdbc:postgresql://<host>/<base>?sslmode=require`
+   - `DB_USER=<usuario>`
+   - `DB_PASSWORD=<contraseña>`
+4. Arrancar el backend. Flyway aplica V1 (esquema) y V2 (catálogo de ejemplo). V2 carga los 10 productos de ejemplo en cualquier base, incluida la de producción.
+5. Para el primer administrador, definir `ADMIN_EMAIL` y `ADMIN_PASSWORD` antes de arrancar y quitarlas después.
 
 ## Variables de entorno
 
@@ -134,6 +145,8 @@ El backend usa el perfil `prod` dentro del contenedor. Para el login con Google 
 | `GOOGLE_CLIENT_ID` | Verificación del `id_token` de Google |
 | `CORS_ORIGIN` | Orígenes permitidos, separados por comas |
 | `PORT` | Puerto (por defecto `3000`) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Opcionales. Crean el primer administrador si no existe ninguno (contraseña de 8 caracteres o más); definir las dos o ninguna |
+| `ADMIN_NAME` | Nombre de ese administrador (por defecto `Admin`) |
 
 Las variables de Mercado Pago (`MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`) y las URLs `FRONTEND_URL` y `BACKEND_URL` se usarán en la etapa de pagos.
 
@@ -141,7 +154,7 @@ Las variables de Mercado Pago (`MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`) y las URLs `F
 
 ## Tests
 
-Requieren Docker corriendo, porque Testcontainers levanta PostgreSQL y le aplica las migraciones de Prisma.
+Requieren Docker corriendo, porque Testcontainers levanta un PostgreSQL vacío que Flyway migra.
 
 ```bash
 cd app/backend
@@ -151,8 +164,12 @@ cd app/backend
 ## Modelo de datos
 
 `User` → `Address` → `Order` → `OrderItem` → `Product` / `ProductSize` / `ProductModifier`
-`Order` → `Payment` (Mercado Pago)
+`Order` → `Payment` (Mercado Pago, 1:N: una fila por intento)
+`Product` → `ProductType`
+
+El pedido guarda copias de la dirección de entrega y de los nombres de producto, tamaño y modificador, para que el historial no cambie.
 
 - Roles: `CUSTOMER` | `ADMIN`
-- Estados de pedido: `PENDING → PAID → PREPARING → READY → DELIVERED`
+- Estados de pedido: `PENDING → PAID → PREPARING → READY → DELIVERED`, más `CANCELLED` (existe en la base; la API todavía no lo usa)
+- Tipos de producto: `grano` | `molido` | `bebida` | `accesorio`
 - Tamaños: `SMALL` | `MEDIUM` | `LARGE`
