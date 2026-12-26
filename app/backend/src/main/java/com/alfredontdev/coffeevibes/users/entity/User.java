@@ -23,6 +23,9 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor
 public class User {
 
+    /** Shared by the auth DTOs and the first-admin check: an email login rejects must never be stored. */
+    public static final String EMAIL_REGEX = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;

@@ -17,6 +17,7 @@ Registro vivo de lo que se difirió a propósito durante la migración. Se revis
 Diferido porque el módulo `addresses` todavía no existe en Spring.
 
 - Desmarcar la dirección default anterior y marcar la nueva en la misma transacción: el índice único parcial rechaza dos defaults y Express lo hacía sin transacción. Cubrir la carrera (409 o reintento).
+- El `UPDATE` que desmarca la default anterior debe ejecutarse antes de insertar o actualizar la nueva: el índice único parcial no es diferible y, con ids `IDENTITY`, Hibernate inserta al hacer `persist`, antes de los updates pendientes (usar un `@Modifying` `UPDATE` previo o `flush()`).
 - Validar calle y ciudad no vacías en el DTO; la base ya lo exige.
 - Responder sin `createdAt`, como hoy lo espera el frontend (la columna existe y no se expone).
 
@@ -44,8 +45,8 @@ Diferido porque el módulo `payments` todavía no existe en Spring.
 - **`sslmode=require` contra Neon.** Nunca se ejercitó la conexión real; los tests usan Testcontainers sin SSL.
 - **Generar siempre un `JWT_SECRET` nuevo** (32 bytes como mínimo), sea cual sea la longitud del de Express. La base empieza vacía y los ids se reasignan: un token antiguo de Express firmado con el mismo secreto podría corresponder a una cuenta nueva, con el id y el rol que lleva el token. Se difirió porque el secreto se define al desplegar. Las sesiones existentes dejan de valer.
 - **Orígenes CORS por prefijo.** El match por prefijo (copiado de Express) acepta orígenes parecidos, por ejemplo `https://app.example.com.evil.io`. Decidir si se endurece a coincidencia exacta o se mantiene por paridad.
-- **Imagen Docker corre como root.** Añadir usuario sin privilegios en el `Dockerfile`.
-- **`.env` no lo lee `spring-boot:run`.** Documentar cómo cargar variables en desarrollo o añadir un mecanismo.
+- **Imagen Docker corre como root.** Añadir usuario sin privilegios en el `Dockerfile`. Se difirió porque el despliegue a producción está fuera del alcance actual.
+- **`.env` no lo lee `spring-boot:run`.** Documentar cómo cargar variables en desarrollo o añadir un mecanismo. Se difirió porque el perfil `dev` trae los valores necesarios para desarrollar y Docker Compose sí lee el archivo.
 - **El JWT de quien pre-registró un email sigue valiendo después de que Google vincule la cuenta**, hasta que expira (24 h por defecto). Revocarlo exige una columna nueva; con el esquema en Flyway ya es posible añadirla en una migración. Decidir antes del cut-over.
 - **Locking optimista (`@Version`) en productos.** Se descartó cuando el esquema era de Prisma. Ahora una migración Flyway puede añadir la columna, pero el cliente tendría que enviar la versión y eso cambia el contrato. Hoy se usa lock pesimista. Decidir si merece la pena antes de producción.
 - **Una coincidencia por email sobrescribe un `googleId` distinto que la cuenta ya tuviera** (igual que Express). Rechazarlo es una decisión de producto, por eso no se cambió. Decidir antes de producción.
@@ -55,19 +56,18 @@ Diferido porque el módulo `payments` todavía no existe en Spring.
 
 ### Calidad y robustez
 - **El listado de usuarios (`GET /users`) no tiene paginación** (sección 4 de la auditoría). Se difirió porque paginar cambia el contrato que consume el frontend y con el volumen actual no se nota. Tratar antes de producción.
-- **El handler genérico de `ErrorResponse` no loguea los 5xx.** Casos como `MissingPathVariableException` darían 500 con código `INTERNAL_SERVER_ERROR` y mensaje en inglés, sin traza. Loguear en `error` y mapear 500 a `INTERNAL_ERROR` con el mensaje en español.
-- **Faltan tests** del 503 (`AsyncRequestTimeoutException`), del header `Allow` en un 405 y de una carrera en `update` de categorías.
-- **Tests de concurrencia usan `deleteAll()`** sobre tablas compartidas y tardan unos 30 s cada uno. Cuando existan módulos con FK a productos o categorías, cambiar a limpieza por ids creados.
-- **Imports sin ordenar** en `GlobalExceptionHandler` y nombres totalmente cualificados en algunos tests.
+- **El handler genérico de `ErrorResponse` no loguea los 5xx.** Casos como `MissingPathVariableException` darían 500 con código `INTERNAL_SERVER_ERROR` y mensaje en inglés, sin traza. Loguear en `error` y mapear 500 a `INTERNAL_ERROR` con el mensaje en español. Se difirió porque ningún endpoint actual provoca esos casos.
+- **Faltan tests** del 503 (`AsyncRequestTimeoutException`), del header `Allow` en un 405 y de una carrera en `update` de categorías. Se difirió porque son caminos secundarios: el 503 y el `Allow` los pone Spring, y el `update` se apoya en la misma restricción única que sí se prueba en la creación. Añadirlos antes de producción.
+- **Tests de concurrencia usan `deleteAll()`** sobre tablas compartidas y tardan unos 30 s cada uno. Cuando existan módulos con FK a productos o categorías, cambiar a limpieza por ids creados. Se difirió porque los módulos con esas FK todavía no existen en Spring.
+- **Imports sin ordenar** en `GlobalExceptionHandler` y nombres totalmente cualificados en algunos tests. Se difirió porque es solo estilo. Ordenarlos al volver a tocar esos archivos.
 - **Registro informa cualquier `DataIntegrityViolationException` como "El email ya está registrado" y no la loguea**, así que otra violación de restricción quedaría oculta. Se asumió que solo puede ser la carrera por el email. Tratar al endurecer el manejo de errores, antes de producción.
 - **Ningún test e2e prueba que el registro ignora `role` e `id` en el cuerpo.** Hoy `RegisterRequest` no tiene esos campos; falta el test que proteja contra una regresión. Añadirlo en la próxima etapa que toque `auth` o antes de producción.
-- **El formato de `ADMIN_EMAIL` no se valida.** Un valor como `admin@localhost` crea un administrador que nunca puede iniciar sesión (el login exige un dominio con punto), y cambiar después la variable no hace nada porque ya existe un `ADMIN`. Se difirió porque la variable la define quien despliega y la validación quedó fuera del alcance de la rama del esquema. Tratar antes de producción.
 - **Los nombres formados solo por espacios Unicode pasan la validación Java** y pueden chocar con el `CHECK` de la base, que respondería un 409 genérico en lugar de 400. Es un caso límite. Tratar al endurecer la validación, antes de producción.
 - **Falta un test del login con Google que vincule una cuenta cuyo email difiere solo en mayúsculas.** La búsqueda por email está probada, pero no este camino. Se difirió porque el cambio del esquema no tocó la lógica de vinculación. Añadirlo en la próxima etapa que toque `auth`.
 - **Los casos antiguos de `SchemaTest` (`rejectsInvalidRows` y los tests sueltos) no comprueban qué restricción falló**, así que una fila podría rechazarse por otra regla. Los casos nuevos sí lo hacen. Se difirió porque los tests pasan y es una mejora de precisión, no un fallo conocido. Unificarlos cuando se vuelva a tocar el esquema.
-- **El catálogo de ejemplo (`db/seed`) también se carga en producción.** Se mantuvo así para que una base vacía quede utilizable. Decidir antes del cut-over; una vez aplicada V2 en una base, quitar `db/seed` de las ubicaciones requiere tratar su historial de Flyway.
+- **El catálogo de ejemplo (`db/seed`) también se carga en producción.** Se mantuvo así para que una base vacía quede utilizable. Decidir antes del primer arranque contra la base definitiva; una vez aplicada V2 en una base, quitar `db/seed` de las ubicaciones requiere tratar su historial de Flyway.
 - **`ProductService.update` comprueba `productType` después de aplicar otros cambios**, lo que puede provocar un `UPDATE` intermedio por auto-flush (la transacción se revierte igual). Se difirió porque no afecta al resultado. Mover la comprobación antes de los setters al volver a tocar el servicio.
-- **El mensaje de una `IOException` al verificar un token de Google se loguea sin sanear.** Un token con JSON malformado podría meter nombres de claves elegidos por el cliente en un `warn` (no valores ni el token). Detectado en la revisión final; tratar antes de producción.
+- **El mensaje de una `IOException` al verificar un token de Google se loguea sin sanear.** Un token con JSON malformado podría meter nombres de claves elegidos por el cliente en un `warn` (no valores ni el token). Se difirió porque solo llega al log y se detectó en una revisión final, con la etapa ya cerrada; tratar antes de producción.
 
 ### Diferencias de contrato aceptadas (revisar si el frontend las nota)
 - **Ruta desconocida sin token** responde 401; Express respondía 404.
@@ -80,6 +80,7 @@ Diferido porque el módulo `payments` todavía no existe en Spring.
 
 | Ítem | Fecha | Cierre |
 |---|---|---|
+| `ADMIN_EMAIL` se valida con el mismo patrón que el login; un formato inválido detiene el arranque | 2026-12-26 | `fix(users)` en `feat/db-schema` |
 | Los emails distinguían mayúsculas (`A@x.com` y `a@x.com` eran dos cuentas) | 2026-12-26 | `0ddc696` |
 | La ruta de migraciones en los tests dependía del directorio de trabajo (ahora las aplica Flyway desde el classpath) | 2026-12-26 | `a7d62c4` |
 | `BadRequestException` propia, ya con dos usos | 2026-12-26 | `c9dd51b` |

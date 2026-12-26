@@ -1,7 +1,7 @@
 # Esquema propio con Flyway — Diseño
 
 **Fecha:** 2026-12-26
-**Estado:** Diseño aprobado; spec pendiente de revisión
+**Estado:** Aprobado e implementado
 
 ## Propósito
 
@@ -72,6 +72,7 @@ Un `ApplicationRunner` del módulo `users`, con propiedades `app.admin.*` tomada
 |---|---|
 | Ninguna de las dos variables obligatorias | No hace nada |
 | Solo una, o contraseña de menos de 8 caracteres | El arranque falla |
+| `ADMIN_EMAIL` sin el formato que exige el login (dominio con punto) | El arranque falla sin mostrar el valor |
 | Ya existe algún `ADMIN` | No hace nada |
 | El email pertenece a un cliente | No lo promueve; registra un `warn` |
 | Resto | Crea el administrador con el `PasswordEncoder` (BCrypt) |

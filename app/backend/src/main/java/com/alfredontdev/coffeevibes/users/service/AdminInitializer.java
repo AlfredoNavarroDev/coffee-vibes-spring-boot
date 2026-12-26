@@ -34,10 +34,13 @@ public class AdminInitializer implements ApplicationRunner {
             throw new IllegalStateException(
                     "ADMIN_EMAIL y ADMIN_PASSWORD (mínimo 8 caracteres) deben definirse juntos");
         }
+        String email = admin.email().strip();
+        if (!email.matches(User.EMAIL_REGEX)) {
+            throw new IllegalStateException("ADMIN_EMAIL no es un email válido (el dominio debe llevar un punto)");
+        }
         if (users.existsByRole(Role.ADMIN)) {
             return;
         }
-        String email = admin.email().strip();
         // Registration does not verify emails: whoever holds this account may not own the address.
         if (users.findByEmail(email).isPresent()) {
             log.warn("ADMIN_EMAIL already belongs to a customer account; no administrator was created");

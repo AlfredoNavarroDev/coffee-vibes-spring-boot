@@ -48,6 +48,42 @@ class AdminInitializerTest {
         verifyNoInteractions(users);
     }
 
+    @ParameterizedTest
+    @CsvSource({"admin@localhost", "not-an-email", "a b@x.com", "a@x.c"})
+    void failsFastOnAnEmailThatCouldNeverLogInWithoutEchoingIt(String email) {
+        assertThatThrownBy(() -> run(email, "secret123", ""))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ADMIN_EMAIL")
+                .hasMessageNotContaining(email);
+        verifyNoInteractions(users, passwords);
+    }
+
+    @Test
+    void requiresAtLeastEightPasswordCharacters() {
+        assertThatThrownBy(() -> run("a@x.com", "1234567", ""))
+                .isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(users);
+        when(users.findByEmail("a@x.com")).thenReturn(Optional.empty());
+        when(passwords.encode("12345678")).thenReturn("hash");
+
+        run("a@x.com", "12345678", "");
+
+        verify(users).save(any());
+    }
+
+    @Test
+    void stripsTheEmailAndKeepsACustomName() {
+        when(users.findByEmail("a@x.com")).thenReturn(Optional.empty());
+        when(passwords.encode("secret123")).thenReturn("hash");
+
+        run("  a@x.com  ", "secret123", "Ana");
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(users).save(saved.capture());
+        assertThat(saved.getValue().getEmail()).isEqualTo("a@x.com");
+        assertThat(saved.getValue().getName()).isEqualTo("Ana");
+    }
+
     @Test
     void createsTheAdminWithAnEncodedPassword() {
         when(users.findByEmail("a@x.com")).thenReturn(Optional.empty());

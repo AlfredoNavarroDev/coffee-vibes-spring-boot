@@ -131,8 +131,8 @@ Requiere PostgreSQL 15 o superior.
    - `DB_PASSWORD=<contraseña>`
    - `JWT_SECRET=<secreto nuevo de 32 bytes o más>`, por ejemplo con `openssl rand -base64 48`
    - `SPRING_PROFILES_ACTIVE=prod`. Sin ella se usa el perfil `dev`, que trae un `JWT_SECRET` público de desarrollo: nunca usarlo contra Neon.
-4. Arrancar el backend. Flyway aplica V1 (esquema) y V2 (catálogo de ejemplo). V2 carga los 10 productos de ejemplo en cualquier base, incluida la de producción.
-5. Para el primer administrador, definir `ADMIN_EMAIL` y `ADMIN_PASSWORD` antes de arrancar y quitarlas después. Si `ADMIN_EMAIL` ya pertenece a un cliente, no se crea ningún administrador y se registra un aviso en el log.
+4. Para el primer administrador, definir además `ADMIN_EMAIL` (con dominio con punto, como exige el login) y `ADMIN_PASSWORD` (8 caracteres o más). Si `ADMIN_EMAIL` ya pertenece a un cliente, no se crea ningún administrador y se registra un aviso en el log.
+5. Arrancar el backend. Flyway aplica V1 (esquema) y V2 (catálogo de ejemplo). V2 carga los 10 productos de ejemplo en cualquier base, incluida la de producción. Después del primer arranque, quitar `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
 
 ## Variables de entorno
 
@@ -147,7 +147,7 @@ Requiere PostgreSQL 15 o superior.
 | `GOOGLE_CLIENT_ID` | Verificación del `id_token` de Google |
 | `CORS_ORIGIN` | Orígenes permitidos, separados por comas |
 | `PORT` | Puerto (por defecto `3000`) |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Opcionales. Crean el primer administrador si no existe ninguno (contraseña de 8 caracteres o más); definir las dos o ninguna. Si el email ya es de un cliente, no se crea nada y se registra un aviso |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Opcionales. Crean el primer administrador si no existe ninguno (contraseña de 8 caracteres o más); definir las dos o ninguna. `ADMIN_EMAIL` debe tener el formato que exige el login (dominio con punto) o el arranque falla. Si el email ya es de un cliente, no se crea nada y se registra un aviso |
 | `ADMIN_NAME` | Nombre de ese administrador (por defecto `Admin`) |
 
 Las variables de Mercado Pago (`MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`) y las URLs `FRONTEND_URL` y `BACKEND_URL` se usarán en la etapa de pagos.
