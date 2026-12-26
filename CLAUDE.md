@@ -76,6 +76,10 @@ Backend durante la migración (la `2.0.0` reemplaza al Express `1.0.0`): `2.0.0-
 
 El frontend se versiona aparte (hoy `0.1.0`) y solo sube si se modifica.
 
+## README
+
+**Norma:** todo cambio fuerte actualiza `README.md` en la misma rama que el cambio. Cuenta como cambio fuerte: cerrar una etapa de la migración; añadir, quitar o cambiar endpoints; cambiar el stack, la estructura de carpetas, las variables de entorno o la forma de levantar, probar o desplegar el proyecto. Correcciones de bugs y refactors internos que no alteran nada de lo descrito en el README no lo requieren.
+
 ## Pendientes
 
 `docs/pendientes.md` registra lo que se difirió a propósito (deuda técnica, diferencias de contrato aceptadas, riesgos de producción).
