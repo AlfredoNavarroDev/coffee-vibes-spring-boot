@@ -76,6 +76,9 @@ Borrar la default no promueve otra. Borrar una dirección usada en pedidos es v�
 | Calle o ciudad solo con espacios | Se aceptaba | 400 |
 | `userId` o `id` en el cuerpo de `PUT` | Se escribían en la base | Se ignoran |
 | `"reference": null` en `PUT` | 400 | Sin cambio |
+| `"reference": null` en `POST` | 400 | Se acepta |
+| `"isDefault": null` en `POST` | 400 | Se acepta |
+| `"isDefault": null` en `PUT` | 400 | Se acepta |
 
 El frontend no envía ninguno de estos valores en su uso normal.
 
