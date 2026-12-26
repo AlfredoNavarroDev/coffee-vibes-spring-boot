@@ -2,6 +2,7 @@ package com.alfredontdev.coffeevibes.shared.security;
 
 import com.alfredontdev.coffeevibes.shared.config.AppProperties;
 import com.alfredontdev.coffeevibes.shared.error.AppException;
+import com.alfredontdev.coffeevibes.shared.error.UnauthorizedException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.JwtException;
@@ -12,7 +13,6 @@ import java.time.Duration;
 import java.util.Date;
 import java.util.Set;
 import javax.crypto.SecretKey;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -65,6 +65,6 @@ public class JwtService {
     }
 
     private static AppException invalid() {
-        return new AppException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Token inválido o expirado");
+        return new UnauthorizedException("Token inválido o expirado");
     }
 }
