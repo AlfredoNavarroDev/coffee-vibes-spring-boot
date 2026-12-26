@@ -99,6 +99,7 @@ No se promueve un email existente porque el registro no verifica emails: cualqui
 | `productType` fuera de los cuatro valores | se acepta | 400 `VALIDATION_ERROR` |
 | `basePrice` negativo | se acepta | 400 `VALIDATION_ERROR` |
 | Nombre de categoría sin letras ni números | se acepta | 400 `VALIDATION_ERROR` |
+| Modificador inactivo (`isActive = false`) | no existía | no aparece en las respuestas de productos |
 
 El filtro `?productType=` con un valor desconocido sigue devolviendo una lista vacía. Los 400 usan `details` con el campo afectado.
 

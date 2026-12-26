@@ -14,11 +14,15 @@ Registro vivo de lo que se difirió a propósito durante la migración. Se revis
 ## Abiertos
 
 ### Para la etapa `addresses`
+Diferido porque el módulo `addresses` todavía no existe en Spring.
+
 - Desmarcar la dirección default anterior y marcar la nueva en la misma transacción: el índice único parcial rechaza dos defaults y Express lo hacía sin transacción. Cubrir la carrera (409 o reintento).
 - Validar calle y ciudad no vacías en el DTO; la base ya lo exige.
 - Responder sin `createdAt`, como hoy lo espera el frontend (la columna existe y no se expone).
 
 ### Para la etapa `orders`
+Diferido porque el módulo `orders` todavía no existe en Spring.
+
 - **Crítico:** comprobar que `addressId` es del usuario y responder con el error de contrato (la base lo impide, pero saldría como 409 genérico).
 - **Alta:** comprobar y descontar stock dentro de la transacción con `UPDATE ... SET stock = stock - n WHERE stock >= n`, sumando las líneas del mismo producto. `PATCH /products/{id}/stock` fija un valor absoluto (última escritura gana, es lo esperado) y el lock pesimista solo protege las escrituras del admin.
 - **Alta:** definir cuándo se reserva y cuándo se libera el stock; no permitir pagar un pedido sin stock reservado.
@@ -29,6 +33,8 @@ Registro vivo de lo que se difirió a propósito durante la migración. Se revis
 - Paginar el listado de pedidos si el contrato lo permite.
 
 ### Para la etapa `payments`
+Diferido porque el módulo `payments` todavía no existe en Spring.
+
 - **Crítico:** procesar cada pago una sola vez, dentro de una transacción; un rechazo repetido (verify o webhook) no puede reponer stock dos veces.
 - **Alta:** pasar a `PAID` solo desde `PENDING`.
 - Registrar una fila por intento (`Payment` 1:N) y devolver un solo `payment`: el aprobado o, si no hay, el más reciente.
@@ -36,7 +42,7 @@ Registro vivo de lo que se difirió a propósito durante la migración. Se revis
 
 ### Para el cut-over a producción
 - **`sslmode=require` contra Neon.** Nunca se ejercitó la conexión real; los tests usan Testcontainers sin SSL.
-- **`JWT_SECRET` de al menos 32 bytes.** El secreto actual de Express puede ser más corto; hay que regenerarlo y avisar de que invalida las sesiones existentes.
+- **Generar siempre un `JWT_SECRET` nuevo** (32 bytes como mínimo), sea cual sea la longitud del de Express. La base empieza vacía y los ids se reasignan: un token antiguo de Express firmado con el mismo secreto podría corresponder a una cuenta nueva, con el id y el rol que lleva el token. Se difirió porque el secreto se define al desplegar. Las sesiones existentes dejan de valer.
 - **Orígenes CORS por prefijo.** El match por prefijo (copiado de Express) acepta orígenes parecidos, por ejemplo `https://app.example.com.evil.io`. Decidir si se endurece a coincidencia exacta o se mantiene por paridad.
 - **Imagen Docker corre como root.** Añadir usuario sin privilegios en el `Dockerfile`.
 - **`.env` no lo lee `spring-boot:run`.** Documentar cómo cargar variables en desarrollo o añadir un mecanismo.
@@ -48,18 +54,19 @@ Registro vivo de lo que se difirió a propósito durante la migración. Se revis
 - **`GoogleApiTokenVerifier` nunca ha verificado un token real de Google.** Los tests no pueden emitir uno. Probarlo con el frontend antes de `2.0.0`.
 
 ### Calidad y robustez
+- **El listado de usuarios (`GET /users`) no tiene paginación** (sección 4 de la auditoría). Se difirió porque paginar cambia el contrato que consume el frontend y con el volumen actual no se nota. Tratar antes de producción.
 - **El handler genérico de `ErrorResponse` no loguea los 5xx.** Casos como `MissingPathVariableException` darían 500 con código `INTERNAL_SERVER_ERROR` y mensaje en inglés, sin traza. Loguear en `error` y mapear 500 a `INTERNAL_ERROR` con el mensaje en español.
 - **Faltan tests** del 503 (`AsyncRequestTimeoutException`), del header `Allow` en un 405 y de una carrera en `update` de categorías.
 - **Tests de concurrencia usan `deleteAll()`** sobre tablas compartidas y tardan unos 30 s cada uno. Cuando existan módulos con FK a productos o categorías, cambiar a limpieza por ids creados.
 - **Imports sin ordenar** en `GlobalExceptionHandler` y nombres totalmente cualificados en algunos tests.
 - **Registro informa cualquier `DataIntegrityViolationException` como "El email ya está registrado" y no la loguea**, así que otra violación de restricción quedaría oculta. Se asumió que solo puede ser la carrera por el email. Tratar al endurecer el manejo de errores, antes de producción.
 - **Ningún test e2e prueba que el registro ignora `role` e `id` en el cuerpo.** Hoy `RegisterRequest` no tiene esos campos; falta el test que proteja contra una regresión. Añadirlo en la próxima etapa que toque `auth` o antes de producción.
-- **El formato de `ADMIN_EMAIL` no se valida.** Un valor como `admin@localhost` crea un administrador que nunca puede iniciar sesión (el login exige un dominio con punto), y cambiar después la variable no hace nada porque ya existe un `ADMIN`. Se detectó en la revisión de la rama del esquema y no se cambió. Tratar antes de producción.
+- **El formato de `ADMIN_EMAIL` no se valida.** Un valor como `admin@localhost` crea un administrador que nunca puede iniciar sesión (el login exige un dominio con punto), y cambiar después la variable no hace nada porque ya existe un `ADMIN`. Se difirió porque la variable la define quien despliega y la validación quedó fuera del alcance de la rama del esquema. Tratar antes de producción.
 - **Los nombres formados solo por espacios Unicode pasan la validación Java** y pueden chocar con el `CHECK` de la base, que respondería un 409 genérico en lugar de 400. Es un caso límite. Tratar al endurecer la validación, antes de producción.
-- **Falta un test del login con Google que vincule una cuenta cuyo email difiere solo en mayúsculas.** La búsqueda por email está probada, pero no este camino. Añadirlo en la próxima etapa que toque `auth`.
-- **Los casos antiguos de `SchemaTest` (`rejectsInvalidRows` y los tests sueltos) no comprueban qué restricción falló**, así que una fila podría rechazarse por otra regla. Los casos nuevos sí lo hacen. Unificarlos cuando se vuelva a tocar el esquema.
+- **Falta un test del login con Google que vincule una cuenta cuyo email difiere solo en mayúsculas.** La búsqueda por email está probada, pero no este camino. Se difirió porque el cambio del esquema no tocó la lógica de vinculación. Añadirlo en la próxima etapa que toque `auth`.
+- **Los casos antiguos de `SchemaTest` (`rejectsInvalidRows` y los tests sueltos) no comprueban qué restricción falló**, así que una fila podría rechazarse por otra regla. Los casos nuevos sí lo hacen. Se difirió porque los tests pasan y es una mejora de precisión, no un fallo conocido. Unificarlos cuando se vuelva a tocar el esquema.
 - **El catálogo de ejemplo (`db/seed`) también se carga en producción.** Se mantuvo así para que una base vacía quede utilizable. Decidir antes del cut-over; una vez aplicada V2 en una base, quitar `db/seed` de las ubicaciones requiere tratar su historial de Flyway.
-- **`ProductService.update` comprueba `productType` después de aplicar otros cambios**, lo que puede provocar un `UPDATE` intermedio por auto-flush (la transacción se revierte igual). Mover la comprobación antes de los setters al volver a tocar el servicio.
+- **`ProductService.update` comprueba `productType` después de aplicar otros cambios**, lo que puede provocar un `UPDATE` intermedio por auto-flush (la transacción se revierte igual). Se difirió porque no afecta al resultado. Mover la comprobación antes de los setters al volver a tocar el servicio.
 - **El mensaje de una `IOException` al verificar un token de Google se loguea sin sanear.** Un token con JSON malformado podría meter nombres de claves elegidos por el cliente en un `warn` (no valores ni el token). Detectado en la revisión final; tratar antes de producción.
 
 ### Diferencias de contrato aceptadas (revisar si el frontend las nota)
@@ -67,6 +74,7 @@ Registro vivo de lo que se difirió a propósito durante la migración. Se revis
 - **Origen CORS rechazado** responde 403 plano.
 - **`PUT` sin cambios** no actualiza `updatedAt` (Prisma sí lo haría).
 - **`/categories`** no tiene handlers de `DELETE` ni `PATCH`.
+- **Cambios de contrato del esquema propio:** emails sin distinguir mayúsculas, 400 para `productType` desconocido, `basePrice` negativo y nombres de categoría sin letras ni números, y los modificadores inactivos ya no aparecen en las respuestas de productos. La tabla está en `superpowers/specs/2026-12-26-db-schema-flyway-design.md`, sección "Contrato de la API".
 
 ## Resueltos
 
