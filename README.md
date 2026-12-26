@@ -4,9 +4,19 @@ E-commerce de cafetería con catálogo, carrito, pedidos y pagos vía Mercado Pa
 
 Este repositorio es la migración del backend de **Express + Prisma** a **Spring Boot**, manteniendo el mismo contrato de API para que el frontend Next.js existente siga funcionando sin cambios.
 
+## Historia del proyecto
+
+Esta es la tercera generación de Coffee Vibes. La versión mayor identifica la generación.
+
+| Versión | Repositorio | Tecnología |
+|---------|-------------|------------|
+| 1.x | [irds](https://github.com/AlfredoTec/irds) | Proyecto original, con vistas EJS |
+| 2.x | [coffee_vibes](https://github.com/AlfredoNavarroDev/coffee_vibes) | Express + Prisma y frontend Next.js |
+| 3.x | Este repositorio | Spring Boot con el mismo frontend Next.js |
+
 ## Estado de la migración
 
-Versión actual del backend: `2.0.0-alpha.2.1`.
+Versión actual del backend: `3.0.0-alpha.2.1`.
 
 | Etapa | Módulos | Estado |
 |-------|---------|--------|
