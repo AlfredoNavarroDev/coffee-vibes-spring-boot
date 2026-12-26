@@ -74,6 +74,24 @@ class AuthE2ETest {
     }
 
     @Test
+    void registerWithTheSameEmailInAnotherCaseIs409() throws Exception {
+        users.saveAndFlush(new User("ana@x.com", "Ana", "h"));
+
+        postJson("/auth/register", "{\"email\":\"Ana@X.com\",\"name\":\"Ana\",\"password\":\"secret1\"}")
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.message").value("El email ya está registrado"));
+    }
+
+    @Test
+    void loginIgnoresEmailCaseAndReturnsTheStoredEmail() throws Exception {
+        users.saveAndFlush(new User("Admin@x.com", "Admin", NODE_ADMIN123));
+
+        postJson("/auth/login", "{\"email\":\"admin@X.com\",\"password\":\"admin123\"}")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.user.email").value("Admin@x.com"));
+    }
+
+    @Test
     void registerWithMissingFieldsListsEveryExpressMessage() throws Exception {
         postJson("/auth/register", "{}")
             .andExpect(status().isBadRequest())
