@@ -1,0 +1,4 @@
+# Tests expect an empty catalog, so sample data (db/seed) is not loaded.
+spring:
+  flyway:
+    locations: classpath:db/migration

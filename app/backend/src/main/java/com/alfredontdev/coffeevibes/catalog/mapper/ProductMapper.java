@@ -9,9 +9,6 @@ import com.alfredontdev.coffeevibes.catalog.entity.ProductModifier;
 import com.alfredontdev.coffeevibes.catalog.entity.ProductSize;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import org.springframework.stereotype.Component;
@@ -45,15 +42,11 @@ public class ProductMapper {
                 p.getId(), p.getName(), p.getDescription(), p.getImageUrl(),
                 p.getCategory().getId(), p.getProductType(), p.getHasSizes(),
                 money(p.getBasePrice()), p.getStock(), p.getIsActive(),
-                instant(p.getCreatedAt()), instant(p.getUpdatedAt()),
+                p.getCreatedAt(), p.getUpdatedAt(),
                 category, sizes, modifiers);
     }
 
     private static BigDecimal money(BigDecimal value) {
         return value == null ? null : value.setScale(2, RoundingMode.HALF_UP);
-    }
-
-    private static Instant instant(LocalDateTime value) {
-        return value == null ? null : value.toInstant(ZoneOffset.UTC);
     }
 }

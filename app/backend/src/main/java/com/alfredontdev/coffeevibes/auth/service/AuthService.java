@@ -14,7 +14,6 @@ import com.alfredontdev.coffeevibes.shared.error.UnauthorizedException;
 import com.alfredontdev.coffeevibes.shared.security.JwtService;
 import com.alfredontdev.coffeevibes.users.entity.User;
 import com.alfredontdev.coffeevibes.users.repository.UserRepository;
-import java.time.ZoneOffset;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -93,7 +92,7 @@ public class AuthService {
         User u = users.findById(userId)
                 .orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
         return new ProfileResponse(u.getId(), u.getEmail(), u.getName(), u.getRole(), u.getPhone(),
-                u.getGoogleId(), u.getCreatedAt().toInstant(ZoneOffset.UTC));
+                u.getGoogleId(), u.getCreatedAt());
     }
 
     private AuthResponse session(User u) {
