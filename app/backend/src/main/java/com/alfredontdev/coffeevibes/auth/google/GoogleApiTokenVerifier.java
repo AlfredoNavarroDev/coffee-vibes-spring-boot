@@ -5,6 +5,7 @@ import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
+import java.io.IOException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,10 +37,14 @@ public class GoogleApiTokenVerifier implements GoogleTokenVerifier {
         try {
             token = verifier.verify(credential);
         } catch (Exception e) { // parse, signature-fetch and crypto failures all mean "not verified"
-            log.warn("Google token verification failed: {}", e.getClass().getSimpleName());
+            // Solo el mensaje de IOException (descarga de claves); el resto puede hacer eco del token.
+            log.warn("Google token verification failed: {}",
+                    e instanceof IOException ? e.getClass().getSimpleName() + ": " + e.getMessage()
+                            : e.getClass().getSimpleName());
             throw unverifiable();
         }
         if (token == null) {
+            log.warn("Google token rejected: revisar audience (GOOGLE_CLIENT_ID), expiración o firma");
             throw unverifiable();
         }
         return toIdentity(token.getPayload());
