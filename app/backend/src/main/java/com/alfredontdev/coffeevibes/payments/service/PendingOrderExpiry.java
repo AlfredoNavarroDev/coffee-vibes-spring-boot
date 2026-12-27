@@ -3,6 +3,7 @@ package com.alfredontdev.coffeevibes.payments.service;
 import com.alfredontdev.coffeevibes.orders.entity.OrderStatus;
 import com.alfredontdev.coffeevibes.orders.repository.OrderRepository;
 import com.alfredontdev.coffeevibes.orders.service.OrderService;
+import com.alfredontdev.coffeevibes.payments.entity.Payment;
 import com.alfredontdev.coffeevibes.payments.entity.PaymentStatus;
 import com.alfredontdev.coffeevibes.payments.gateway.GatewayPayment;
 import com.alfredontdev.coffeevibes.payments.gateway.PaymentGateway;
@@ -65,7 +66,16 @@ public class PendingOrderExpiry {
         }
         List<GatewayPayment> charges = gateway.searchPayments(orderId);
         charges.reversed().forEach(recorder::apply);
+        // our own rows too: the provider's search can lag behind a charge a webhook or verify already stored
         return charges.stream().map(GatewayPayment::paymentStatus)
-                .anyMatch(s -> s == PaymentStatus.APPROVED || s == PaymentStatus.PENDING);
+                .anyMatch(s -> s == PaymentStatus.APPROVED || s == PaymentStatus.PENDING)
+                || payments.findByOrderIdOrderByCreatedAtAscIdAsc(orderId).stream()
+                        .anyMatch(PendingOrderExpiry::holdsMoney);
+    }
+
+    /** A pending row without a charge id is only a preference. */
+    private static boolean holdsMoney(Payment row) {
+        return row.getStatus() == PaymentStatus.APPROVED
+                || row.getStatus() == PaymentStatus.PENDING && row.getMpPaymentId() != null;
     }
 }
