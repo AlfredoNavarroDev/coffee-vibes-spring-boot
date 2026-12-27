@@ -13,8 +13,8 @@ public class CorsConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource(AppProperties props) {
         CorsConfiguration cfg = new CorsConfiguration();
-        // Express usaba origin.startsWith(allowed): patrón con comodín al final.
-        cfg.setAllowedOriginPatterns(props.corsOrigins().stream().map(o -> o + "*").toList());
+        // Exact match: a prefix match also accepts look-alikes such as https://app.example.com.evil.io
+        cfg.setAllowedOrigins(props.corsOrigins());
         cfg.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cfg.setAllowedHeaders(List.of("*"));
         cfg.setAllowCredentials(true);
