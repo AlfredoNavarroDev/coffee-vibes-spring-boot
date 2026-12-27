@@ -54,6 +54,15 @@ public class Payment {
         this.amount = amount;
     }
 
+    /** A charge the provider has not decided yet; without a charge id the row is only a preference. */
+    public boolean inReview() {
+        return status == PaymentStatus.PENDING && mpPaymentId != null;
+    }
+
+    public boolean holdsMoney() {
+        return status == PaymentStatus.APPROVED || inReview();
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);

@@ -153,7 +153,7 @@ public class PaymentRecorder {
     /** A second checkout while the first charge is still undecided can end up charging twice. */
     private void requireNoChargeInReview(Integer orderId) {
         boolean inReview = payments.findByOrderIdOrderByCreatedAtAscIdAsc(orderId).stream()
-                .anyMatch(p -> p.getStatus() == PaymentStatus.PENDING && p.getMpPaymentId() != null);
+                .anyMatch(Payment::inReview);
         if (inReview) {
             throw invalidStatus("Tu pago está en revisión");
         }

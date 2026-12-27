@@ -17,6 +17,7 @@ import com.alfredontdev.coffeevibes.orders.entity.OrderStatus;
 import com.alfredontdev.coffeevibes.orders.repository.OrderRepository;
 import com.alfredontdev.coffeevibes.payments.dto.PaymentResponse;
 import com.alfredontdev.coffeevibes.payments.entity.Payment;
+import com.alfredontdev.coffeevibes.payments.entity.PaymentStatus;
 import com.alfredontdev.coffeevibes.payments.repository.PaymentRepository;
 import com.alfredontdev.coffeevibes.shared.error.AppException;
 import com.alfredontdev.coffeevibes.shared.error.BadRequestException;
@@ -36,6 +37,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrderService {
 
+    private static final Logger log = LoggerFactory.getLogger(OrderService.class);
     static final BigDecimal DELIVERY_FEE = new BigDecimal("5.00");
 
     private final OrderRepository orders;
@@ -118,8 +122,15 @@ public class OrderService {
     @Transactional
     public OrderResponse updateStatus(Integer id, OrderStatus next) {
         Order order = orders.findForUpdateById(id).orElseThrow(OrderService::notFound);
-        checkTransition(order.getStatus(), next);
+        OrderStatus previous = order.getStatus();
+        checkTransition(previous, next);
         apply(order, next);
+        // the approval may have committed just before the administrator cancelled: nothing else would say so
+        if (previous == OrderStatus.PAID && next == OrderStatus.CANCELLED
+                && payments.findByOrderIdOrderByCreatedAtAscIdAsc(id).stream()
+                        .anyMatch(p -> p.getStatus() == PaymentStatus.APPROVED)) {
+            log.warn("Refund needed: order {} was cancelled after being paid", id);
+        }
         orders.flush(); // fire @PreUpdate so the response carries the fresh updatedAt
         return mapper.flat(order);
     }
@@ -130,6 +141,10 @@ public class OrderService {
         Order order = orders.findForUpdateById(id).orElseThrow(OrderService::notFound);
         if (order.getStatus() != OrderStatus.PENDING) {
             throw new BadRequestException("El pedido ya no está pendiente");
+        }
+        // again under the lock: a charge may have been stored since the job looked
+        if (payments.findByOrderIdOrderByCreatedAtAscIdAsc(id).stream().anyMatch(Payment::holdsMoney)) {
+            throw new BadRequestException("El pedido tiene un pago aprobado o en revisión");
         }
         apply(order, OrderStatus.CANCELLED);
     }
