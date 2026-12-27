@@ -121,4 +121,18 @@ class OrderRepositoryTest {
                         .containsExactly("Leche de avena"));
         assertThat(orders.findByUserIdOrderByCreatedAtDescIdDesc(other)).isEmpty();
     }
+
+    @Test
+    void findsOnlyTheIdsOfThatStatusCreatedBeforeTheCutoff() {
+        Integer mine = newUser("expiry@x.com");
+        Order pending = orders.save(localOrder(mine));
+        Order paid = localOrder(mine);
+        paid.setStatus(OrderStatus.PAID);
+        orders.saveAndFlush(paid);
+
+        assertThat(orders.findIdsByStatusCreatedBefore(OrderStatus.PENDING, Instant.now().plusSeconds(60)))
+                .containsExactly(pending.getId());
+        assertThat(orders.findIdsByStatusCreatedBefore(OrderStatus.PENDING, Instant.now().minusSeconds(60)))
+                .isEmpty();
+    }
 }
