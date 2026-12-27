@@ -49,7 +49,8 @@ Postgres en Neon, sobre una base **nueva y vacía**. El esquema es de Spring y s
 2. **catalog** — Plan 2 (`2026-12-22-plan-2-catalog.md`): productos y categorías. **Listo.**
 3. **users + auth** — Plan 3 (`2026-12-26-plan-3-users-auth.md`): registro, login, login con Google, perfil y listado de usuarios. **Listo** (PR #3, mergeado).
 4. **addresses** — Plan 5 (`2026-12-26-plan-5-addresses.md`): direcciones de entrega. **Listo.**
-5. orders → 6. payments. Cada una tendrá su propio plan, escrito cuando la anterior esté lista.
+5. **orders** — Plan 6 (`2026-12-26-plan-6-orders.md`): pedidos, stock y estados. **Listo.**
+6. payments. Tendrá su propio plan, escrito ahora que la etapa anterior está lista.
 
 Fuera de alcance por ahora: despliegue a producción.
 
