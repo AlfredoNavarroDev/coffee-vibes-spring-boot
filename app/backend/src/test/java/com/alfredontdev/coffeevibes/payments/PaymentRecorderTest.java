@@ -228,9 +228,21 @@ class PaymentRecorderTest {
     void savingAPreferenceAfterAChargeAddsARow() {
         stored("99", PaymentStatus.REJECTED);
 
+        assertThat(recorder.draft(1, 7).orderId()).isEqualTo(1);
         recorder.savePreference(1, "pref-2");
 
         assertThat(saved().getMpPaymentId()).isNull();
+    }
+
+    @Test
+    void noSecondCheckoutWhileAChargeIsInReview() {
+        Payment inReview = new Payment(1, new BigDecimal("17.00"));
+        inReview.setMpPaymentId("55");
+        attempts.add(inReview);
+
+        assertThatThrownBy(() -> recorder.draft(1, 7)).hasMessage("Tu pago está en revisión");
+        assertThatThrownBy(() -> recorder.savePreference(1, "pref")).hasMessage("Tu pago está en revisión");
+        verify(payments, never()).save(any());
     }
 
     private GatewayPayment approvedAt(Instant createdAt) {
