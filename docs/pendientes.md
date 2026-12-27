@@ -2,7 +2,7 @@
 
 Registro vivo de lo que se difirió a propósito durante la migración. Se revisa al cerrar cada módulo (ver la norma en `CLAUDE.md`, sección "Pendientes"): cada ítem se valida contra el código actual, se marca como resuelto, sigue abierto o se descarta, y se agregan los nuevos que hayan surgido.
 
-**Última revisión:** 2026-12-26, tras cerrar `addresses`.
+**Última revisión:** 2026-12-26, tras cerrar `orders`.
 
 ## Cómo mantener este archivo
 
@@ -13,24 +13,13 @@ Registro vivo de lo que se difirió a propósito durante la migración. Se revis
 
 ## Abiertos
 
-### Para la etapa `orders`
-Diferido porque el módulo `orders` todavía no existe en Spring.
-
-- **Crítico:** comprobar que `addressId` es del usuario y responder con el error de contrato (la base lo impide, pero saldría como 409 genérico).
-- **Alta:** comprobar y descontar stock dentro de la transacción con `UPDATE ... SET stock = stock - n WHERE stock >= n`, sumando las líneas del mismo producto. `PATCH /products/{id}/stock` fija un valor absoluto (última escritura gana, es lo esperado) y el lock pesimista solo protege las escrituras del admin.
-- **Alta:** definir cuándo se reserva y cuándo se libera el stock; no permitir pagar un pedido sin stock reservado.
-- **Media:** definir las transiciones de estado válidas (hoy un admin puede pasar de `PENDING` a `DELIVERED`).
-- **Media:** exigir tamaño en productos con `hasSizes`; rechazar modificadores inactivos o de otro producto y tamaños de otro producto.
-- **Media:** cancelación y vencimiento de pedidos `PENDING`. `CANCELLED` existe en la base, pero la API no lo asigna ni lo acepta hasta que el frontend lo conozca.
-- Copiar dirección, nombre de producto, tamaño y nombre de modificador al crear el pedido, y construir `address`, `product.name`, `productSize` y `modifier.name` de la respuesta desde esas copias, también si la dirección se borró (`addressId` en `null`).
-- Paginar el listado de pedidos si el contrato lo permite.
-- Leer la dirección, al crear el pedido, bajo `UserRepository.lockById` (o con un lock sobre la fila). Sin él se puede copiar texto desactualizado mientras hay una edición en curso, o responder un 409 genérico si la dirección se borra a la vez.
-
 ### Para la etapa `payments`
 Diferido porque el módulo `payments` todavía no existe en Spring.
 
-- **Crítico:** procesar cada pago una sola vez, dentro de una transacción; un rechazo repetido (verify o webhook) no puede reponer stock dos veces.
-- **Alta:** pasar a `PAID` solo desde `PENDING`.
+- **Crítico:** procesar cada pago una sola vez, dentro de una transacción, aunque lleguen repetidos el verify y el webhook.
+- **Alta:** un pago rechazado no repone stock. El pedido sigue en `PENDING` con su reserva; solo la cancelación la devuelve.
+- **Alta:** aprobar un pago debe bloquear la fila del pedido (`OrderRepository.findForUpdateById`) y pasar a `PAID` solo desde `PENDING`, para no marcar como pagado un pedido cancelado. Decidir qué hacer con el cobro si el pedido ya no está en `PENDING`.
+- **Media:** vencimiento de pedidos `PENDING`. Hoy solo un `ADMIN` puede cancelarlos, y mientras tanto retienen stock. Además, hasta que exista `payments`, cada reintento del checkout crea otro pedido y reserva más stock. Se difirió porque vencer un pedido con un cobro en curso dejaría dinero cobrado por un pedido cancelado.
 - Registrar una fila por intento (`Payment` 1:N) y devolver un solo `payment`: el aprobado o, si no hay, el más reciente.
 - Un segundo cobro aprobado del mismo pedido se puede guardar; decidir cómo avisar y reembolsar.
 
@@ -45,13 +34,18 @@ Diferido porque el módulo `payments` todavía no existe en Spring.
 - **Una coincidencia por email sobrescribe un `googleId` distinto que la cuenta ya tuviera** (igual que Express). Rechazarlo es una decisión de producto, por eso no se cambió. Decidir antes de producción.
 - **`/auth/*` no tiene verificación de email, recuperación de contraseña, refresh tokens ni rate limiting.** Queda fuera del alcance de la migración. Decidir antes de producción.
 - **El frontend todavía menciona el rol `OWNER`** (guardas de rutas, etiquetas y el tipo `Role`), que el backend no emite. El frontend no se modifica en esta migración. Tratar al probarlo contra Spring.
-- **`GoogleApiTokenVerifier` nunca ha verificado un token real de Google.** Los tests no pueden emitir uno. Probarlo con el frontend antes de `2.0.0`.
+- **`GoogleApiTokenVerifier` nunca ha verificado un token real de Google.** Los tests no pueden emitir uno. Probarlo con el frontend antes de `3.0.0`.
 
 ### Calidad y robustez
 - **El listado de usuarios (`GET /users`) no tiene paginación** (sección 4 de la auditoría). Se difirió porque paginar cambia el contrato que consume el frontend y con el volumen actual no se nota. Tratar antes de producción.
+- **El listado de pedidos (`GET /orders`) no tiene paginación.** Se difirió porque paginar cambia el contrato y el panel calcula totales y filtros con la lista completa. Tratar antes de producción, junto con el frontend.
+- **`POST /orders` no tiene `Idempotency-Key`:** un reintento o un doble clic crea otro pedido y reserva más stock. Se difirió porque el frontend tendría que enviar la cabecera. Tratar en `payments` o antes de producción.
+- **Un decimal en un campo entero se trunca en todos los módulos** (`"quantity": 1.5` crea una línea de 1; comprobado en `POST /orders`), porque es el comportamiento por defecto de Jackson; Express lo rechazaba. Cambiarlo afecta a todos los módulos. Tratar al endurecer la validación, antes de producción.
+- **No hay límite de líneas por pedido** (ni de modificadores enviados), así que una petición puede hacer trabajar al servidor más de lo razonable. Se difirió porque el contrato no fija un máximo. Además, `subtotal` y `totalPrice` son `DECIMAL(10,2)`: un importe superior a 99.999.999,99 con stock suficiente revierte limpiamente, pero responde un 409 genérico. Tratar antes de producción.
+- **Un `addressId` que no es un entero responde el 400 `BAD_REQUEST` general,** no "Direccion invalida" como indica la tabla del diseño de `orders`. Se decidió así para que se comporte como los demás módulos; si se quisiera el mensaje propio, habría que cambiar el DTO o el manejador de errores. Revisar al probar el frontend.
+- **Huecos en los tests de `orders`:** el test de repository no comprueba que `takeStock` actualice `updatedAt`; en el cambio de estado solo se comprueba que `updatedAt` no venga vacío; los rechazos al crear un pedido se verifican por mensaje, casi nunca por status y `code`; la tabla unitaria de transiciones no incluye `PAID` a `READY` ni `PREPARING` a `DELIVERED`; y ningún test cubre la edición o el borrado de la dirección a la vez que se crea el pedido (el código usa `UserRepository.lockById`). Son mejoras de precisión, no fallos conocidos. Tratar al volver a tocar `orders`.
 - **El handler genérico de `ErrorResponse` no loguea los 5xx.** Casos como `MissingPathVariableException` darían 500 con código `INTERNAL_SERVER_ERROR` y mensaje en inglés, sin traza. Loguear en `error` y mapear 500 a `INTERNAL_ERROR` con el mensaje en español. Se difirió porque ningún endpoint actual provoca esos casos.
 - **Faltan tests** del 503 (`AsyncRequestTimeoutException`), del header `Allow` en un 405 y de una carrera en `update` de categorías. Se difirió porque son caminos secundarios: el 503 y el `Allow` los pone Spring, y el `update` se apoya en la misma restricción única que sí se prueba en la creación. Añadirlos antes de producción.
-- **Los tests de concurrencia de `catalog` usan `deleteAll()`** sobre tablas compartidas y tardan unos 30 s cada uno. Los de `addresses` ya limpian solo lo que crean; los de `catalog` deben cambiarse en `orders`, cuando haya filas con FK a productos. Se difirió porque todavía no existen esas filas desde Spring.
 - **Imports sin ordenar** en `GlobalExceptionHandler` y nombres totalmente cualificados en algunos tests. Se difirió porque es solo estilo. Ordenarlos al volver a tocar esos archivos.
 - **Registro informa cualquier `DataIntegrityViolationException` como "El email ya está registrado" y no la loguea**, así que otra violación de restricción quedaría oculta. Se asumió que solo puede ser la carrera por el email. Tratar al endurecer el manejo de errores, antes de producción.
 - **Ningún test e2e prueba que el registro ignora `role` e `id` en el cuerpo.** Hoy `RegisterRequest` no tiene esos campos; falta el test que proteja contra una regresión. Añadirlo en la próxima etapa que toque `auth` o antes de producción.
@@ -69,12 +63,22 @@ Diferido porque el módulo `payments` todavía no existe en Spring.
 - **`PUT` sin cambios** no actualiza `updatedAt` (Prisma sí lo haría).
 - **`/categories`** no tiene handlers de `DELETE` ni `PATCH`.
 - **Cambios de contrato del esquema propio:** emails sin distinguir mayúsculas, 400 para `productType` desconocido, `basePrice` negativo y nombres de categoría sin letras ni números, y los modificadores inactivos ya no aparecen en las respuestas de productos. La tabla está en `superpowers/specs/2026-12-26-db-schema-flyway-design.md`, sección "Contrato de la API".
+- **Pedidos:** reglas de transición y mensajes nuevos (Express solo impedía retroceder), estado `CANCELLED`, tamaño obligatorio en productos con `hasSizes`, un modificador repetido en la línea se rechaza y `address.isDefault` es siempre `false` dentro de un pedido.
 - **Direcciones:** calle o ciudad solo con espacios responde 400, `userId` e `id` en el cuerpo se ignoran y `"reference": null` en `PUT` no cambia nada (Express respondía 400). Express también respondía 400 a `"reference": null` o `"isDefault": null` en `POST` y a `"isDefault": null` en `PUT`; Spring los acepta.
 
 ## Resueltos
 
 | Ítem | Fecha | Cierre |
 |---|---|---|
+| Al crear un pedido, `addressId` debe ser del usuario y se responde con el error de contrato | 2026-12-26 | `c160018` |
+| Stock comprobado y descontado en una sola sentencia dentro de la transacción, sumando las líneas del mismo producto | 2026-12-26 | `83bbc69`, `c160018` |
+| El stock se reserva al crear el pedido y se libera solo al cancelarlo | 2026-12-26 | `c160018`, `b2d84f2` |
+| Transiciones de estado válidas | 2026-12-26 | `b2d84f2` |
+| Tamaño obligatorio con `hasSizes`; rechazo de tamaños de otro producto y de modificadores inactivos o ajenos | 2026-12-26 | `c160018` |
+| Cancelación de pedidos `PENDING` (solo `ADMIN`); el vencimiento pasa a `payments` | 2026-12-26 | `b2d84f2` |
+| El pedido guarda copias de dirección, producto, tamaño y modificadores, y la respuesta se construye desde ellas | 2026-12-26 | `c160018` |
+| La dirección se lee bajo `UserRepository.lockById` al crear el pedido | 2026-12-26 | `c160018` |
+| Los tests de concurrencia de `catalog` usaban `deleteAll()` sobre tablas compartidas | 2026-12-26 | `0fc987f` |
 | Test de que un `ADMIN` recibe 403 sobre la dirección de otro usuario | 2026-12-26 | `6db2552` |
 | Desmarcar la dirección default anterior y marcar la nueva en la misma transacción, con la carrera cubierta | 2026-12-26 | `69023ed` (tests de carrera en `4f1746c` y `47918f0`) |
 | El `UPDATE` que desmarca la default anterior se ejecuta antes de insertar o actualizar la nueva | 2026-12-26 | `69023ed` |

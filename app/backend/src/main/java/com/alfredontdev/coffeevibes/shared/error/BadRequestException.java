@@ -9,4 +9,9 @@ public class BadRequestException extends AppException {
         super(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Datos inválidos",
                 List.of(new ErrorResponse.Detail(field, message)));
     }
+
+    /** For rules whose message the frontend shows as is: no field details. */
+    public BadRequestException(String message) {
+        super(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", message);
+    }
 }

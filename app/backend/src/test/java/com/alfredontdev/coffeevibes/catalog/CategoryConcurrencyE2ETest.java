@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.alfredontdev.coffeevibes.catalog.repository.CategoryRepository;
-import com.alfredontdev.coffeevibes.catalog.repository.ProductRepository;
 import com.alfredontdev.coffeevibes.shared.security.JwtService;
 import com.alfredontdev.coffeevibes.shared.support.PostgresTestContainerConfig;
 import java.util.ArrayList;
@@ -36,12 +35,12 @@ class CategoryConcurrencyE2ETest {
     @Autowired MockMvc mvc;
     @Autowired JwtService jwt;
     @Autowired CategoryRepository categories;
-    @Autowired ProductRepository products;
 
     @AfterEach
     void cleanUp() {
-        products.deleteAll();
-        categories.deleteAll();
+        for (int round = 0; round < ROUNDS; round++) {
+            categories.findBySlug("carrera-" + round).ifPresent(categories::delete);
+        }
     }
 
     @Test
@@ -70,7 +69,6 @@ class CategoryConcurrencyE2ETest {
                         .filteredOn(s -> s == 201).hasSize(1);
                 assertThat(categories.findBySlug("carrera-" + round)).isPresent();
             }
-            assertThat(categories.count()).isEqualTo(ROUNDS);
         } finally {
             pool.shutdownNow();
         }

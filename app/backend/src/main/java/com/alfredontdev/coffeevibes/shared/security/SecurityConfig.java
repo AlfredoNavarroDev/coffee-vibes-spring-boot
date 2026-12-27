@@ -33,6 +33,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/products", "/categories").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/products/**", "/categories/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/products/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PATCH, "/orders/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/products/**").hasRole("ADMIN")
                 .requestMatchers("/users", "/users/**").hasRole("ADMIN")
                 .anyRequest().authenticated())

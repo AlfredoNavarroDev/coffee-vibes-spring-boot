@@ -2,6 +2,7 @@ package com.alfredontdev.coffeevibes.catalog.repository;
 
 import com.alfredontdev.coffeevibes.catalog.entity.Product;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -11,6 +12,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -34,4 +36,17 @@ public interface ProductRepository extends JpaRepository<Product, Integer>, JpaS
     /** "ProductType" is reference data with no entity of its own. */
     @Query(nativeQuery = true, value = "select exists(select 1 from \"ProductType\" where \"code\" = :code)")
     boolean productTypeExists(@Param("code") String code);
+
+    /**
+     * Check and decrement in one statement, so concurrent orders cannot oversell. It clears the persistence
+     * context: products loaded before the call are detached and re-read with the new stock.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Product p set p.stock = p.stock - :quantity, p.updatedAt = :now "
+            + "where p.id = :id and p.isActive = true and p.stock >= :quantity")
+    int takeStock(@Param("id") Integer id, @Param("quantity") int quantity, @Param("now") Instant now);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update Product p set p.stock = p.stock + :quantity, p.updatedAt = :now where p.id = :id")
+    int returnStock(@Param("id") Integer id, @Param("quantity") int quantity, @Param("now") Instant now);
 }

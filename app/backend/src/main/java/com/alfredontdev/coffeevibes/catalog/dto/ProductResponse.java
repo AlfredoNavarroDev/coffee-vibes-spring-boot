@@ -25,4 +25,10 @@ public record ProductResponse(
         Instant updatedAt,
         @JsonInclude(JsonInclude.Include.NON_NULL) CategorySummary category,
         @JsonInclude(JsonInclude.Include.NON_NULL) List<SizeResponse> sizes,
-        @JsonInclude(JsonInclude.Include.NON_NULL) List<ModifierResponse> modifiers) {}
+        @JsonInclude(JsonInclude.Include.NON_NULL) List<ModifierResponse> modifiers) {
+
+    public ProductResponse withName(String newName) {
+        return new ProductResponse(id, newName, description, imageUrl, categoryId, productType, hasSizes,
+                basePrice, stock, isActive, createdAt, updatedAt, category, sizes, modifiers);
+    }
+}
