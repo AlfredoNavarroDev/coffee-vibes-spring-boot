@@ -74,12 +74,15 @@ public class PaymentService {
         if (attempts.isEmpty()) {
             throw new NotFoundException("No hay una preferencia de pago para este pedido");
         }
-        List<GatewayPayment> charges = fromProvider(() -> gateway.searchPayments(orderId));
+        // oldest first, so the first attempt takes the open row; charges that are not this order's drop out
+        List<GatewayPayment> charges = fromProvider(() -> gateway.searchPayments(orderId)).reversed().stream()
+                .filter(recorder::apply)
+                .toList()
+                .reversed();
         if (charges.isEmpty()) {
             return new VerifyResponse(PaymentStatus.PENDING.name(), null, null,
                     "No se encontraron pagos en Mercado Pago");
         }
-        charges.reversed().forEach(recorder::apply); // oldest first, so the first attempt takes the open row
         GatewayPayment shown = charges.stream()
                 .filter(c -> c.paymentStatus() == PaymentStatus.APPROVED)
                 .findFirst()

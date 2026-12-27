@@ -21,6 +21,7 @@ import com.alfredontdev.coffeevibes.users.entity.User;
 import com.alfredontdev.coffeevibes.users.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -166,7 +167,7 @@ class PaymentE2ETest {
     void verifyPaysTheOrderOnceHoweverOftenItRuns() throws Exception {
         int id = orderWithPreference();
         when(gateway.searchPayments(id))
-                .thenReturn(List.of(new GatewayPayment("e2e-1", id, "approved", new BigDecimal("9.00"), "PEN")));
+                .thenReturn(List.of(new GatewayPayment("e2e-1", id, "approved", new BigDecimal("9.00"), "PEN", Instant.now())));
 
         mvc.perform(as(owner, post("/payments/verify/" + id)))
                 .andExpect(status().isOk())
@@ -185,7 +186,7 @@ class PaymentE2ETest {
     void aRejectionKeepsTheOrderPendingAndTheStockReserved() throws Exception {
         int id = orderWithPreference();
         when(gateway.searchPayments(id))
-                .thenReturn(List.of(new GatewayPayment("e2e-2", id, "rejected", new BigDecimal("9.00"), "PEN")));
+                .thenReturn(List.of(new GatewayPayment("e2e-2", id, "rejected", new BigDecimal("9.00"), "PEN", Instant.now())));
 
         for (int i = 0; i < 2; i++) {
             mvc.perform(as(owner, post("/payments/verify/" + id)))
@@ -195,5 +196,21 @@ class PaymentE2ETest {
         org.assertj.core.api.Assertions.assertThat(orderStatus(id)).isEqualTo("PENDING");
         org.assertj.core.api.Assertions.assertThat(products.findById(muffin.getId()).orElseThrow().getStock())
                 .isEqualTo(8);
+    }
+
+    @Test
+    void verifyIgnoresAChargeOlderThanTheOrder() throws Exception {
+        int id = orderWithPreference();
+        when(gateway.searchPayments(id)).thenReturn(List.of(new GatewayPayment("e2e-old", id, "approved",
+                new BigDecimal("9.00"), "PEN", Instant.now().minus(java.time.Duration.ofDays(30)))));
+
+        mvc.perform(as(owner, post("/payments/verify/" + id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andExpect(jsonPath("$.data.message").value("No se encontraron pagos en Mercado Pago"));
+
+        org.assertj.core.api.Assertions.assertThat(orderStatus(id)).isEqualTo("PENDING");
+        org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject("select count(*) from \"Payment\" "
+                + "where \"orderId\" = ? and \"mpPaymentId\" is not null", Integer.class, id)).isZero();
     }
 }

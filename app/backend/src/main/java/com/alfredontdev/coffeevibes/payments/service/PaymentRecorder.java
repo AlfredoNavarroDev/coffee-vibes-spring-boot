@@ -14,6 +14,7 @@ import com.alfredontdev.coffeevibes.shared.error.ForbiddenException;
 import com.alfredontdev.coffeevibes.shared.error.NotFoundException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +34,8 @@ public class PaymentRecorder {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentRecorder.class);
     private static final String CURRENCY = "PEN";
+    /** How far the provider's clock may run behind ours before a charge counts as older than the order. */
+    private static final Duration CLOCK_SKEW = Duration.ofMinutes(5);
 
     private final OrderRepository orders;
     private final PaymentRepository payments;
@@ -80,23 +83,32 @@ public class PaymentRecorder {
         payments.save(row);
     }
 
-    /** Idempotent: applying the same charge again changes nothing. */
+    /**
+     * Idempotent: applying the same charge again changes nothing. Returns false, storing nothing, when the charge
+     * is not this order's; callers must then leave it out of whatever they report or decide.
+     */
     @Transactional
-    public void apply(GatewayPayment charge) {
+    public boolean apply(GatewayPayment charge) {
         Optional<Order> found = charge.orderId() == null ? Optional.empty()
                 : orders.findForUpdateById(charge.orderId());
         if (found.isEmpty()) {
             log.warn("Payment {} does not belong to any order", charge.id());
-            return;
+            return false;
         }
         Order order = found.get();
+        // the reference is only the order id, and ids restart in a new database: an older charge is another order's
+        if (charge.createdAt() != null && charge.createdAt().isBefore(order.getCreatedAt().minus(CLOCK_SKEW))) {
+            log.warn("Ignoring payment {} for order {}: it was created before the order", charge.id(),
+                    order.getId());
+            return false;
+        }
         Payment row = payments.findByMpPaymentId(charge.id())
                 .or(() -> openRow(order.getId()))
                 .orElseGet(() -> new Payment(order.getId(), order.getTotal()));
         if (!row.getOrderId().equals(order.getId())) {
             log.error("Payment {} is already stored for order {}, not {}", charge.id(), row.getOrderId(),
                     order.getId());
-            return;
+            return false;
         }
         PaymentStatus next = charge.paymentStatus();
         boolean advances = next.compareTo(row.getStatus()) > 0;
@@ -114,6 +126,7 @@ public class PaymentRecorder {
             log.warn("Payment {} of order {} was refunded; the order stays {}", charge.id(), order.getId(),
                     order.getStatus());
         }
+        return true;
     }
 
     private void markPaid(Order order, GatewayPayment charge) {

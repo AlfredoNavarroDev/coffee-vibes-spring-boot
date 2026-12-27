@@ -64,8 +64,9 @@ public class PendingOrderExpiry {
         if (!payments.existsByOrderId(orderId)) {
             return false;
         }
-        List<GatewayPayment> charges = gateway.searchPayments(orderId);
-        charges.reversed().forEach(recorder::apply);
+        List<GatewayPayment> charges = gateway.searchPayments(orderId).reversed().stream()
+                .filter(recorder::apply) // oldest first; charges that are not this order's drop out
+                .toList();
         // our own rows too: the provider's search can lag behind a charge a webhook or verify already stored
         return charges.stream().map(GatewayPayment::paymentStatus)
                 .anyMatch(s -> s == PaymentStatus.APPROVED || s == PaymentStatus.PENDING)

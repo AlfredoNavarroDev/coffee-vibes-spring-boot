@@ -23,6 +23,7 @@ import com.alfredontdev.coffeevibes.payments.service.PaymentRecorder;
 import com.alfredontdev.coffeevibes.payments.service.PaymentService;
 import com.alfredontdev.coffeevibes.shared.error.AppException;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,7 +62,7 @@ class PaymentServiceTest {
     }
 
     private static GatewayPayment charge(String id, String status) {
-        return new GatewayPayment(id, 1, status, BigDecimal.TEN, "PEN");
+        return new GatewayPayment(id, 1, status, BigDecimal.TEN, "PEN", Instant.now());
     }
 
     @Test
@@ -70,6 +71,7 @@ class PaymentServiceTest {
         GatewayPayment newest = charge("2", "rejected");
         GatewayPayment oldest = charge("1", "approved");
         when(gateway.searchPayments(1)).thenReturn(List.of(newest, oldest));
+        when(recorder.apply(any())).thenReturn(true);
 
         VerifyResponse result = service.verify(7, 1);
 
@@ -77,6 +79,21 @@ class PaymentServiceTest {
         verify(recorder).apply(newest);
         assertThat(result.status()).isEqualTo("APPROVED");
         assertThat(result.orderStatus()).isEqualTo("approved");
+    }
+
+    @Test
+    void verifyReportsOnlyTheChargesOfThisOrder() {
+        storedAttempt(PaymentStatus.PENDING);
+        GatewayPayment current = charge("2", "rejected");
+        GatewayPayment old = charge("1", "approved");
+        when(gateway.searchPayments(1)).thenReturn(List.of(current, old));
+        when(recorder.apply(current)).thenReturn(true);
+        when(recorder.apply(old)).thenReturn(false);
+
+        VerifyResponse result = service.verify(7, 1);
+
+        assertThat(result.status()).isEqualTo("REJECTED");
+        assertThat(result.orderStatus()).isEqualTo("rejected");
     }
 
     @Test

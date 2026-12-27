@@ -46,6 +46,8 @@ class PendingOrderExpiryTest {
     @Mock PaymentRecorder recorder;
     @Mock PaymentGateway gateway;
 
+    private static final Instant CHARGED_AT = Instant.now();
+
     private PendingOrderExpiry expiry;
 
     @BeforeEach
@@ -59,7 +61,7 @@ class PendingOrderExpiryTest {
     }
 
     private static GatewayPayment charge(String status) {
-        return new GatewayPayment("1", 1, status, BigDecimal.TEN, "PEN");
+        return new GatewayPayment("1", 1, status, BigDecimal.TEN, "PEN", CHARGED_AT);
     }
 
     @Test
@@ -90,6 +92,7 @@ class PendingOrderExpiryTest {
         expired(1);
         when(payments.existsByOrderId(1)).thenReturn(true);
         when(gateway.searchPayments(1)).thenReturn(List.of(charge(status)));
+        when(recorder.apply(charge(status))).thenReturn(true);
 
         expiry.run();
 
@@ -158,8 +161,9 @@ class PendingOrderExpiryTest {
     void appliesEveryChargeOldestFirstAndKeepsAnApprovedOrder() {
         expired(1);
         when(payments.existsByOrderId(1)).thenReturn(true);
-        GatewayPayment newest = new GatewayPayment("2", 1, "rejected", BigDecimal.TEN, "PEN");
+        GatewayPayment newest = new GatewayPayment("2", 1, "rejected", BigDecimal.TEN, "PEN", CHARGED_AT);
         when(gateway.searchPayments(1)).thenReturn(List.of(newest, charge("approved")));
+        when(recorder.apply(any())).thenReturn(true);
 
         expiry.run();
 
@@ -167,5 +171,17 @@ class PendingOrderExpiryTest {
         applied.verify(recorder).apply(charge("approved"));
         applied.verify(recorder).apply(newest);
         verify(orderService, never()).updateStatus(1, OrderStatus.CANCELLED);
+    }
+
+    @Test
+    void aChargeThatIsNotOfThisOrderDoesNotHoldIt() {
+        expired(1);
+        when(payments.existsByOrderId(1)).thenReturn(true);
+        when(gateway.searchPayments(1)).thenReturn(List.of(charge("approved")));
+        when(recorder.apply(charge("approved"))).thenReturn(false);
+
+        expiry.run();
+
+        verify(orderService).updateStatus(1, OrderStatus.CANCELLED);
     }
 }

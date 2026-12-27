@@ -70,7 +70,7 @@ class PaymentRecorderTest {
     }
 
     private static GatewayPayment charge(String status, String amount) {
-        return new GatewayPayment("99", 1, status, new BigDecimal(amount), "PEN");
+        return new GatewayPayment("99", 1, status, new BigDecimal(amount), "PEN", Instant.now());
     }
 
     private Payment stored(String mpId, PaymentStatus status) {
@@ -176,15 +176,15 @@ class PaymentRecorderTest {
     @ParameterizedTest
     @CsvSource({"16.99,PEN", "17.00,USD"})
     void aWrongAmountOrCurrencyDoesNotPayTheOrder(String amount, String currency) {
-        recorder.apply(new GatewayPayment("99", 1, "approved", new BigDecimal(amount), currency));
+        recorder.apply(new GatewayPayment("99", 1, "approved", new BigDecimal(amount), currency, Instant.now()));
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
     }
 
     @Test
     void chargesWithoutAKnownOrderAreIgnored() {
-        recorder.apply(new GatewayPayment("99", null, "approved", BigDecimal.TEN, "PEN"));
-        recorder.apply(new GatewayPayment("99", 404, "approved", BigDecimal.TEN, "PEN"));
+        recorder.apply(new GatewayPayment("99", null, "approved", BigDecimal.TEN, "PEN", Instant.now()));
+        recorder.apply(new GatewayPayment("99", 404, "approved", BigDecimal.TEN, "PEN", Instant.now()));
 
         verify(payments, never()).save(any());
     }
@@ -231,5 +231,34 @@ class PaymentRecorderTest {
         recorder.savePreference(1, "pref-2");
 
         assertThat(saved().getMpPaymentId()).isNull();
+    }
+
+    private GatewayPayment approvedAt(Instant createdAt) {
+        return new GatewayPayment("99", 1, "approved", new BigDecimal("17.00"), "PEN", createdAt);
+    }
+
+    /** Order ids restart in a new database, so the provider may hold older charges with the same reference. */
+    @Test
+    void aChargeCreatedBeforeTheOrderIsIgnored() {
+        Instant beyondTolerance = order.getCreatedAt().minus(Duration.ofMinutes(5)).minusMillis(1);
+
+        assertThat(recorder.apply(approvedAt(beyondTolerance))).isFalse();
+
+        verify(payments, never()).save(any());
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
+    }
+
+    @Test
+    void fiveMinutesOfClockDifferenceAreTolerated() {
+        assertThat(recorder.apply(approvedAt(order.getCreatedAt().minus(Duration.ofMinutes(5))))).isTrue();
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+    }
+
+    @Test
+    void aChargeWithoutCreationDateIsNotIgnored() {
+        assertThat(recorder.apply(approvedAt(null))).isTrue();
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
     }
 }

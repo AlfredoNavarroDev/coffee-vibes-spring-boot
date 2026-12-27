@@ -112,7 +112,8 @@ public class MercadoPagoGateway implements PaymentGateway {
     static GatewayPayment toGatewayPayment(Payment payment) {
         return new GatewayPayment(String.valueOf(payment.getId()), orderId(payment.getExternalReference()),
                 Objects.requireNonNullElse(payment.getStatus(), "pending"),
-                payment.getTransactionAmount(), payment.getCurrencyId());
+                payment.getTransactionAmount(), payment.getCurrencyId(),
+                payment.getDateCreated() == null ? null : payment.getDateCreated().toInstant());
     }
 
     private static Integer orderId(String reference) {

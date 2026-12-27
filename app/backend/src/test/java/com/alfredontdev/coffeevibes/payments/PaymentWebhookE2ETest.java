@@ -14,6 +14,8 @@ import com.alfredontdev.coffeevibes.payments.gateway.PaymentGateway;
 import com.alfredontdev.coffeevibes.payments.gateway.PaymentGatewayException;
 import com.alfredontdev.coffeevibes.shared.support.PostgresTestContainerConfig;
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -73,7 +75,7 @@ class PaymentWebhookE2ETest {
     @Test
     void aRepeatedSignedNoticePaysTheOrderOnce() throws Exception {
         when(gateway.findPayment(501L)).thenReturn(Optional.of(
-                new GatewayPayment("501", orderId, "approved", new BigDecimal("9.00"), "PEN")));
+                new GatewayPayment("501", orderId, "approved", new BigDecimal("9.00"), "PEN", Instant.now())));
 
         for (int i = 0; i < 3; i++) {
             mvc.perform(notice("payment", "501"))
@@ -84,6 +86,18 @@ class PaymentWebhookE2ETest {
         assertThat(orderStatus()).isEqualTo("PAID");
         assertThat(jdbc.queryForObject("select count(*) from \"Payment\" where \"orderId\" = ?", Integer.class,
                 orderId)).isEqualTo(1);
+    }
+
+    @Test
+    void aNoticeAboutAChargeOlderThanTheOrderIsAcknowledgedAndIgnored() throws Exception {
+        when(gateway.findPayment(504L)).thenReturn(Optional.of(new GatewayPayment("504", orderId, "approved",
+                new BigDecimal("9.00"), "PEN", Instant.now().minus(Duration.ofHours(1)))));
+
+        mvc.perform(notice("payment", "504")).andExpect(status().isOk());
+
+        assertThat(orderStatus()).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("select count(*) from \"Payment\" where \"orderId\" = ?", Integer.class,
+                orderId)).isZero();
     }
 
     @Test

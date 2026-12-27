@@ -9,6 +9,7 @@ import com.alfredontdev.coffeevibes.payments.service.PaymentRecorder;
 import com.alfredontdev.coffeevibes.shared.error.BadRequestException;
 import com.alfredontdev.coffeevibes.shared.support.PostgresTestContainerConfig;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CyclicBarrier;
@@ -68,7 +69,7 @@ class PaymentConcurrencyE2ETest {
     }
 
     private static GatewayPayment approved(int orderId) {
-        return new GatewayPayment("race-" + orderId, orderId, "approved", new BigDecimal("9.00"), "PEN");
+        return new GatewayPayment("race-" + orderId, orderId, "approved", new BigDecimal("9.00"), "PEN", Instant.now());
     }
 
     private static void together(Runnable... actions) throws Exception {

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import com.mercadopago.resources.payment.Payment;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -54,10 +55,27 @@ class MercadoPagoGatewayTest {
     }
 
     @Test
+    void readsAmountCurrencyAndCreationDate() {
+        Payment payment = mock(Payment.class);
+        when(payment.getTransactionAmount()).thenReturn(new BigDecimal("9.50"));
+        when(payment.getCurrencyId()).thenReturn("PEN");
+        when(payment.getDateCreated()).thenReturn(OffsetDateTime.parse("2026-12-26T08:00:00.000-04:00"));
+
+        GatewayPayment mapped = MercadoPagoGateway.toGatewayPayment(payment);
+
+        assertThat(mapped.amount()).isEqualByComparingTo("9.50");
+        assertThat(mapped.currency()).isEqualTo("PEN");
+        assertThat(mapped.createdAt()).isEqualTo(Instant.parse("2026-12-26T12:00:00Z"));
+    }
+
+    @Test
     void treatsAMissingStatusAsPending() {
         Payment payment = mock(Payment.class);
 
-        assertThat(MercadoPagoGateway.toGatewayPayment(payment).status()).isEqualTo("pending");
+        GatewayPayment mapped = MercadoPagoGateway.toGatewayPayment(payment);
+
+        assertThat(mapped.status()).isEqualTo("pending");
+        assertThat(mapped.createdAt()).isNull();
     }
 
     @Test

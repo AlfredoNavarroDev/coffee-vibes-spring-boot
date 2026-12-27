@@ -1,10 +1,16 @@
 package com.alfredontdev.coffeevibes.payments;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 
+import com.alfredontdev.coffeevibes.payments.gateway.GatewayPayment;
 import com.alfredontdev.coffeevibes.payments.gateway.PaymentGateway;
 import com.alfredontdev.coffeevibes.payments.service.PendingOrderExpiry;
 import com.alfredontdev.coffeevibes.shared.support.PostgresTestContainerConfig;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +48,7 @@ class PendingOrderExpiryE2ETest {
     @AfterEach
     void cleanUp() {
         String mine = "select \"id\" from \"Order\" where \"userId\" = ?";
+        jdbc.update("delete from \"Payment\" where \"orderId\" in (" + mine + ")", userId);
         jdbc.update("delete from \"OrderItem\" where \"orderId\" in (" + mine + ")", userId);
         jdbc.update("delete from \"Order\" where \"userId\" = ?", userId);
         jdbc.update("delete from \"Product\" where \"id\" = ?", productId);
@@ -74,5 +81,19 @@ class PendingOrderExpiryE2ETest {
         assertThat(orderStatus(recent)).isEqualTo("PENDING");
         assertThat(jdbc.queryForObject("select \"stock\" from \"Product\" where \"id\" = ?", Integer.class,
                 productId)).isEqualTo(5);
+    }
+
+    @Test
+    void anOldChargeWithTheSameReferenceNeitherPaysNorHoldsTheOrder() {
+        int id = orderAged(120);
+        jdbc.update("insert into \"Payment\" (\"orderId\", \"mpPreferenceId\", \"amount\") values (?, 'pref', 9.00)", id);
+        when(gateway.searchPayments(id)).thenReturn(List.of(new GatewayPayment("old-1", id, "approved",
+                new BigDecimal("9.00"), "PEN", Instant.now().minus(Duration.ofDays(30)))));
+
+        expiry.run();
+
+        assertThat(orderStatus(id)).isEqualTo("CANCELLED");
+        assertThat(jdbc.queryForObject("select count(*) from \"Payment\" where \"orderId\" = ? "
+                + "and \"mpPaymentId\" is not null", Integer.class, id)).isZero();
     }
 }
