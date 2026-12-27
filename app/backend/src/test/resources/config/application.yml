@@ -8,6 +8,11 @@ app:
   mp:
     access-token: ""
     webhook-secret: test-webhook-secret
+  # The other tests log in many times from one address.
+  rate-limit:
+    login: 1000
+    google: 1000
+    register: 1000
   admin:
     email: ""
     password: ""
