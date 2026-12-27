@@ -16,7 +16,7 @@ Esta es la tercera generación de Coffee Vibes. La versión mayor identifica la 
 
 ## Estado de la migración
 
-Versión actual del backend: `3.0.0-alpha.3`.
+Versión actual del backend: `3.0.0-alpha.4`.
 
 | Etapa | Módulos | Estado |
 |-------|---------|--------|
@@ -24,10 +24,10 @@ Versión actual del backend: `3.0.0-alpha.3`.
 | 2 | `catalog`: productos y categorías | Completada |
 | 3 | `users` + `auth`: registro, login, Google, perfil, listado de usuarios | Completada |
 | 4 | `addresses`: direcciones de entrega y dirección por defecto | Completada |
-| 5 | `orders` | Pendiente |
+| 5 | `orders`: pedidos, reserva de stock y estados | Completada |
 | 6 | `payments` (Mercado Pago) | Pendiente |
 
-El backend Spring todavía no expone pedidos ni pagos, así que el flujo de compra del frontend no funciona completo contra él. El backend Express original se conserva solo como referencia de contrato: ya no es compatible con la base de datos.
+El backend Spring todavía no expone pagos, así que el flujo de compra del frontend no funciona completo contra él. El backend Express original se conserva solo como referencia de contrato: ya no es compatible con la base de datos.
 
 ## Stack
 
@@ -52,6 +52,7 @@ El backend Spring todavía no expone pedidos ni pagos, así que el flujo de comp
 │   │       ├── users/             # Usuarios
 │   │       ├── catalog/           # Productos y categorías
 │   │       ├── addresses/         # Direcciones de entrega
+│   │       ├── orders/            # Pedidos y sus estados
 │   │       └── shared/            # Seguridad, errores, configuración, health
 │   ├── frontend/                  # Next.js
 │   └── legacy-backend-express/    # Backend original: solo referencia de contrato
@@ -75,6 +76,19 @@ Todas las rutas van bajo `/api`.
 | `POST /products`, `PUT /products/{id}`, `PATCH /products/{id}/stock`, `DELETE /products/{id}` | `ADMIN` |
 | `POST /categories`, `PUT /categories/{id}` | `ADMIN` |
 | `GET /users` | `ADMIN` |
+| `GET /orders`, `/orders/{id}` | Autenticado: el cliente ve los suyos, `ADMIN` todos |
+| `POST /orders` | Autenticado |
+| `PATCH /orders/{id}/status` | `ADMIN` |
+
+Crear un pedido reserva el stock, y solo cancelarlo lo devuelve. Los precios se calculan en el servidor y el envío a domicilio cuesta 5.00.
+
+| Estado actual | Puede pasar a |
+|---------------|---------------|
+| `PENDING` | `PAID`, `CANCELLED` |
+| `PAID` | `PREPARING`, `READY`, `DELIVERED` |
+| `PREPARING` | `READY`, `DELIVERED` |
+| `READY` | `DELIVERED` |
+| `DELIVERED`, `CANCELLED` | ninguno |
 
 La autenticación usa el header `Authorization: Bearer <token>`. Los errores tienen este formato:
 
@@ -184,6 +198,6 @@ cd app/backend
 El pedido guarda copias de la dirección de entrega y de los nombres de producto, tamaño y modificador, para que el historial no cambie.
 
 - Roles: `CUSTOMER` | `ADMIN`
-- Estados de pedido: `PENDING → PAID → PREPARING → READY → DELIVERED`, más `CANCELLED` (existe en la base; la API todavía no lo usa)
+- Estados de pedido: `PENDING → PAID → PREPARING → READY → DELIVERED`, más `CANCELLED`, solo desde `PENDING`
 - Tipos de producto: `grano` | `molido` | `bebida` | `accesorio`
 - Tamaños: `SMALL` | `MEDIUM` | `LARGE`

@@ -2,13 +2,13 @@
 
 El frontend (`app/frontend`) no se modifica durante la migración. Aquí se anota lo que habrá que cambiar para que funcione bien contra el backend Spring Boot. Se actualiza al cerrar cada módulo.
 
-**Última revisión:** 2026-12-26, al aprobar el diseño de `orders`.
+**Última revisión:** 2026-12-26, tras implementar `orders`.
 
 Las rutas son relativas a `app/frontend/src`. Al aplicar cambios, sube la versión en `package.json` y su lockfile (hoy `0.1.0`).
 
 ## Necesarios
 
-Sin estos cambios algo se ve mal o muestra un dato incorrecto. Los cinco dependen de que `orders` esté implementado.
+Sin estos cambios algo se ve mal o muestra un dato incorrecto.
 
 | # | Qué pasa | Dónde | Cambio |
 |---|---|---|---|

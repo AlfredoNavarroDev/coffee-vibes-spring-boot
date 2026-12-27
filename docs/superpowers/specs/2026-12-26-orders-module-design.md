@@ -1,7 +1,7 @@
 # Módulo orders — Diseño
 
 **Fecha:** 2026-12-26
-**Estado:** Aprobado
+**Estado:** Aprobado e implementado
 **Versión:** `3.0.0-alpha.4`
 
 ## Propósito
@@ -56,6 +56,8 @@ Los datos históricos salen de las copias:
 | `items[].productSizeId` | entero, opcional | |
 | `items[].quantity` | obligatorio, mínimo 1 | "Cantidad debe ser mayor a 0" |
 | `items[].modifiers` | opcional; cada uno con `modifierId` | |
+
+Un valor de tipo JSON incorrecto (por ejemplo `"addressId": "abc"`) no llega a estas reglas: responde 400 `BAD_REQUEST` "Cuerpo de la petición inválido", como en los demás módulos. Un número decimal en un campo entero no se rechaza: se trunca.
 
 ### Transacción
 
