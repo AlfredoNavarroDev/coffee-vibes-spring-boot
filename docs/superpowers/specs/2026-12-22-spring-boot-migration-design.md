@@ -147,7 +147,9 @@ Cada etapa queda funcionando y testeada antes de pasar a la siguiente:
   para el datasource de Spring), `JWT_SECRET`, `JWT_EXPIRES_IN`,
   `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `GOOGLE_CLIENT_ID`, `CORS_ORIGIN`,
   `FRONTEND_URL`.
-- CORS: mismo esquema actual (orígenes desde env, `credentials: true`).
+- CORS: orígenes desde `CORS_ORIGIN` (coma-separados), `credentials: true`. El
+  origen debe coincidir exactamente con uno de la lista, no por prefijo como en
+  Express.
 - Nuevo `Dockerfile` multi-stage (build Maven → runtime JRE 21 slim) en lugar
   del Dockerfile Node. Puerto 3000 sin cambios.
 - Frontend Next.js sin cambios.

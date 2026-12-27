@@ -17,6 +17,7 @@ Sin estos cambios algo se ve mal o muestra un dato incorrecto.
 | 3 | La línea de progreso de un pedido cancelado sale con todos los pasos sin marcar | `components/store/order-timeline.tsx` | Mostrar un aviso de "Pedido cancelado" en lugar de la línea |
 | 4 | El panel ofrece saltar de `PENDING` a `PREPARING`, `READY` o `DELIVERED`, y el backend responde 400 | `lib/order-status.ts` (`availableNextStatuses`) | Desde `PENDING` ofrecer solo `PAID` |
 | 5 | No hay botón para cancelar ni filtro de cancelados | `components/admin/admin-order-detail.tsx`, `components/admin/admin-orders-list.tsx` | Botón "Cancelar pedido" (con confirmación) en `PENDING` y `PAID`, y filtro "Cancelado". En `PAID`, avisar de que cancelar no reembolsa: hay que hacerlo a mano en Mercado Pago |
+| 17 | Un pedido pagado y cancelado sigue mostrando su pago como "Aprobado" en el detalle del cliente: cancelar no cambia el pago ni reembolsa | `components/store/order-detail-view.tsx` | En pedidos `CANCELLED` con pago aprobado, no mostrarlo como un cobro vigente e indicar que el reembolso se gestiona aparte |
 
 ## Recomendados
 
