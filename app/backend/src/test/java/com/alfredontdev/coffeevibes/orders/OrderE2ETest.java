@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -312,5 +313,56 @@ class OrderE2ETest {
                 .andExpect(jsonPath("$.error.details[0].field").value("id"))
                 .andExpect(jsonPath("$.error.details[0].message").value("ID invalido"));
         mvc.perform(get("/orders")).andExpect(status().isUnauthorized());
+    }
+
+    private ResultActions changeStatus(String role, int id, String body) throws Exception {
+        return mvc.perform(as(stranger, role,
+                patch("/orders/" + id + "/status").contentType(MediaType.APPLICATION_JSON).content(body)));
+    }
+
+    @Test
+    void adminChangesTheStatusAndGetsTheFlatShape() throws Exception {
+        int id = create(local(muffinLine(1)));
+
+        changeStatus("ADMIN", id, "{\"status\":\"PAID\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Estado del pedido actualizado"))
+                .andExpect(jsonPath("$.data.id").value(id))
+                .andExpect(jsonPath("$.data.status").value("PAID"))
+                .andExpect(jsonPath("$.data.total").value("4.50"))
+                .andExpect(jsonPath("$.data.updatedAt").isNotEmpty())
+                .andExpect(jsonPath("$.data", not(org.hamcrest.Matchers.hasKey("items"))))
+                .andExpect(jsonPath("$.data", not(org.hamcrest.Matchers.hasKey("payment"))))
+                .andExpect(jsonPath("$.data", not(org.hamcrest.Matchers.hasKey("user"))))
+                .andExpect(jsonPath("$.data", not(org.hamcrest.Matchers.hasKey("address"))));
+        assertThat(stockOf(muffin)).isZero();
+    }
+
+    @Test
+    void cancellingRestoresTheStock() throws Exception {
+        int id = create(local(latteLine(2), latteLine(1), muffinLine(1)));
+
+        changeStatus("ADMIN", id, "{\"status\":\"CANCELLED\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"));
+
+        assertThat(stockOf(latte)).isEqualTo(10);
+        assertThat(stockOf(muffin)).isEqualTo(1);
+    }
+
+    @Test
+    void statusChangesAreRejectedForCustomersBadValuesAndUnknownIds() throws Exception {
+        int id = create(local(muffinLine(1)));
+
+        changeStatus("CUSTOMER", id, "{}").andExpect(status().isForbidden());
+        for (String body : new String[] {"{}", "{\"status\":\"LOST\"}"}) {
+            changeStatus("ADMIN", id, body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.details[0].field").value("status"))
+                    .andExpect(jsonPath("$.error.details[0].message").value("Estado invalido"));
+        }
+        changeStatus("ADMIN", 2147483647, "{\"status\":\"PAID\"}")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.message").value("Pedido no encontrado"));
     }
 }

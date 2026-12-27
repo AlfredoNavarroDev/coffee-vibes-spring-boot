@@ -21,10 +21,13 @@ import com.alfredontdev.coffeevibes.orders.dto.CreateOrderRequest;
 import com.alfredontdev.coffeevibes.orders.entity.Order;
 import com.alfredontdev.coffeevibes.orders.entity.OrderItem;
 import com.alfredontdev.coffeevibes.orders.entity.OrderItemModifier;
+import com.alfredontdev.coffeevibes.orders.entity.OrderStatus;
 import com.alfredontdev.coffeevibes.orders.repository.OrderRepository;
 import com.alfredontdev.coffeevibes.orders.service.OrderMapper;
 import com.alfredontdev.coffeevibes.orders.service.OrderService;
 import com.alfredontdev.coffeevibes.shared.error.AppException;
+import com.alfredontdev.coffeevibes.shared.error.BadRequestException;
+import com.alfredontdev.coffeevibes.shared.error.NotFoundException;
 import com.alfredontdev.coffeevibes.users.repository.UserRepository;
 import java.math.BigDecimal;
 import java.util.Arrays;
@@ -33,6 +36,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -223,5 +228,66 @@ class OrderServiceTest {
     @Test
     void rejectsRepeatedModifier() {
         assertRejected(local(line(1, 10, 1, 20, 20)), "Modificador invalido para Latte");
+    }
+
+    private Order stored(OrderStatus status) {
+        Order order = new Order();
+        order.setStatus(status);
+        lenient().when(orders.findForUpdateById(1)).thenReturn(Optional.of(order));
+        return order;
+    }
+
+    @ParameterizedTest
+    @CsvSource({"PENDING,PAID", "PENDING,CANCELLED", "PAID,PREPARING", "PAID,DELIVERED", "PREPARING,READY",
+            "READY,DELIVERED"})
+    void allowsForwardTransitions(OrderStatus from, OrderStatus to) {
+        Order order = stored(from);
+
+        service.updateStatus(1, to);
+
+        assertThat(order.getStatus()).isEqualTo(to);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "PAID,PAID,No se puede retroceder a un estado anterior",
+            "PAID,PENDING,No se puede retroceder a un estado anterior",
+            "READY,PREPARING,No se puede retroceder a un estado anterior",
+            "PENDING,PREPARING,El pedido debe estar pagado antes de avanzar",
+            "PENDING,DELIVERED,El pedido debe estar pagado antes de avanzar",
+            "PAID,CANCELLED,Solo se puede cancelar un pedido pendiente",
+            "DELIVERED,CANCELLED,Solo se puede cancelar un pedido pendiente",
+            "CANCELLED,PAID,El pedido está cancelado",
+            "CANCELLED,CANCELLED,El pedido está cancelado"})
+    void rejectsOtherTransitions(OrderStatus from, OrderStatus to, String message) {
+        Order order = stored(from);
+
+        assertThatThrownBy(() -> service.updateStatus(1, to))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage(message);
+        assertThat(order.getStatus()).isEqualTo(from);
+        verify(products, never()).returnStock(anyInt(), anyInt(), any());
+    }
+
+    @Test
+    void cancellingReturnsTheStockOncePerProduct() {
+        Order order = stored(OrderStatus.PENDING);
+        for (int quantity : new int[] {2, 3}) {
+            OrderItem item = new OrderItem();
+            item.setProduct(latte);
+            item.setQuantity(quantity);
+            order.addItem(item);
+        }
+
+        service.updateStatus(1, OrderStatus.CANCELLED);
+
+        verify(products).returnStock(eq(1), eq(5), any());
+    }
+
+    @Test
+    void updatingAnUnknownOrderIsNotFound() {
+        assertThatThrownBy(() -> service.updateStatus(99, OrderStatus.PAID))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Pedido no encontrado");
     }
 }

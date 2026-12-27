@@ -13,6 +13,7 @@ import com.alfredontdev.coffeevibes.orders.entity.DeliveryType;
 import com.alfredontdev.coffeevibes.orders.entity.Order;
 import com.alfredontdev.coffeevibes.orders.entity.OrderItem;
 import com.alfredontdev.coffeevibes.orders.entity.OrderItemModifier;
+import com.alfredontdev.coffeevibes.orders.entity.OrderStatus;
 import com.alfredontdev.coffeevibes.orders.repository.OrderRepository;
 import com.alfredontdev.coffeevibes.shared.error.AppException;
 import com.alfredontdev.coffeevibes.shared.error.BadRequestException;
@@ -101,6 +102,18 @@ public class OrderService {
         return mapper.created(orders.save(order));
     }
 
+    @Transactional
+    public OrderResponse updateStatus(Integer id, OrderStatus next) {
+        Order order = orders.findForUpdateById(id).orElseThrow(OrderService::notFound);
+        checkTransition(order.getStatus(), next);
+        order.setStatus(next);
+        if (next == OrderStatus.CANCELLED) {
+            returnStock(order);
+        }
+        orders.flush(); // fire @PreUpdate so the response carries the fresh updatedAt
+        return mapper.flat(order);
+    }
+
     static NotFoundException notFound() {
         return new NotFoundException("Pedido no encontrado");
     }
@@ -126,6 +139,33 @@ public class OrderService {
         order.setDeliveryStreet(address.getStreet());
         order.setDeliveryCity(address.getCity());
         order.setDeliveryReference(address.getReference());
+    }
+
+    private static void checkTransition(OrderStatus current, OrderStatus next) {
+        String error = null;
+        if (current == OrderStatus.CANCELLED) {
+            error = "El pedido está cancelado";
+        } else if (next == OrderStatus.CANCELLED) {
+            if (current != OrderStatus.PENDING) {
+                error = "Solo se puede cancelar un pedido pendiente";
+            }
+        } else if (next.ordinal() <= current.ordinal()) {
+            error = "No se puede retroceder a un estado anterior";
+        } else if (current == OrderStatus.PENDING && next != OrderStatus.PAID) {
+            error = "El pedido debe estar pagado antes de avanzar";
+        }
+        if (error != null) {
+            throw new BadRequestException(error);
+        }
+    }
+
+    private void returnStock(Order order) {
+        Map<Integer, Integer> quantities = new TreeMap<>(); // ascending ids, as in takeStock
+        for (OrderItem item : order.getItems()) {
+            quantities.merge(item.getProduct().getId(), item.getQuantity(), Integer::sum);
+        }
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        quantities.forEach((productId, quantity) -> products.returnStock(productId, quantity, now));
     }
 
     /** Validates one requested line and prices it from the catalog. */
