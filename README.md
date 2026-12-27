@@ -59,7 +59,8 @@ El backend Spring todavía no expone pagos, así que el flujo de compra del fron
 └── docs/
     ├── superpowers/               # Especificaciones y planes por etapa
     ├── pendientes.md              # Deuda técnica y decisiones diferidas
-    └── auditoria-base-de-datos.md
+    ├── auditoria-base-de-datos.md
+    └── cambios-frontend.md        # Cambios que faltan aplicar en el frontend
 ```
 
 ## API

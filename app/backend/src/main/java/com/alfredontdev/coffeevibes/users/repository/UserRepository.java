@@ -25,7 +25,7 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     @Query("select u from User u where u.id = :id")
     Optional<User> lockById(@Param("id") Integer id);
 
-    /** Native because Order has no entity until its own migration stage. */
+    /** One query returns both counts (orders and addresses) for every user. */
     @Query(nativeQuery = true, value = """
             select u."id" as "userId",
                    (select count(*) from "Order" o where o."userId" = u."id") as "orders",
