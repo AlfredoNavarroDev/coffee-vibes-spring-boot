@@ -25,6 +25,7 @@ import com.alfredontdev.coffeevibes.orders.entity.OrderStatus;
 import com.alfredontdev.coffeevibes.orders.repository.OrderRepository;
 import com.alfredontdev.coffeevibes.orders.service.OrderMapper;
 import com.alfredontdev.coffeevibes.orders.service.OrderService;
+import com.alfredontdev.coffeevibes.payments.repository.PaymentRepository;
 import com.alfredontdev.coffeevibes.shared.error.AppException;
 import com.alfredontdev.coffeevibes.shared.error.BadRequestException;
 import com.alfredontdev.coffeevibes.shared.error.NotFoundException;
@@ -52,6 +53,7 @@ class OrderServiceTest {
     @Mock AddressRepository addresses;
     @Mock UserRepository users;
     @Mock OrderMapper mapper;
+    @Mock PaymentRepository payments;
 
     private OrderService service;
     private Product latte;
@@ -59,7 +61,7 @@ class OrderServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new OrderService(orders, products, addresses, users, mapper);
+        service = new OrderService(orders, products, addresses, users, mapper, payments);
         latte = product(1, "Latte", "4.00");
         latte.setHasSizes(true);
         latte.getSizes().add(size(10, latte, "6.00"));
