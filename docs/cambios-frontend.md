@@ -2,7 +2,7 @@
 
 El frontend (`app/frontend`) no se modifica durante la migración. Aquí se anota lo que habrá que cambiar para que funcione bien contra el backend Spring Boot. Se actualiza al cerrar cada módulo.
 
-**Última revisión:** 2026-12-26, tras implementar `orders`.
+**Última revisión:** 2026-12-27, tras implementar `payments`.
 
 Las rutas son relativas a `app/frontend/src`. Al aplicar cambios, sube la versión en `package.json` y su lockfile (hoy `0.1.0`).
 
@@ -28,6 +28,8 @@ Sin estos cambios algo se ve mal o muestra un dato incorrecto.
 | 9 | Si falla el paso de pago después de crear el pedido, cada reintento crea otro pedido y reserva más stock | `components/store/checkout-view.tsx` | Tras crear el pedido, vaciar el carrito y llevar a su detalle aunque falle la preferencia |
 | 10 | El rol `OWNER` ya no existe | `types/index.ts`, `app/admin/layout.tsx`, `store/auth.store.ts`, `components/admin/admin-users-view.tsx`, `components/store/profile-view.tsx` | Quitar `OWNER` |
 | 11 | La referencia de una dirección no se puede borrar: el formulario omite el campo vacío (ya pasaba con Express) | `components/store/address-form.tsx` | Enviar `""` al editar |
+| 12 | El detalle de un pedido pendiente llama a `verify` cada 5 segundos sin límite, y cada llamada con preferencia consulta a Mercado Pago | `components/store/order-detail-view.tsx` | Consultar con menos frecuencia y parar tras unos minutos |
+| 13 | El checkout abre Mercado Pago con `window.open` después de un `await`, y el navegador puede bloquearlo | `components/store/checkout-view.tsx` | Redirigir la pestaña actual o abrir la ventana antes del `await` |
 
 ## Al probar contra Spring
 
@@ -35,5 +37,5 @@ No son cambios de código; hay que comprobarlos.
 
 - **Borrar `cv_token` y `cv_cart` del navegador** al cambiar de backend: la base es nueva y los ids se reasignan.
 - **Login con Google:** el backend nunca ha verificado un token real.
-- **Pagos:** hasta que exista el módulo `payments`, "Pagar con Mercado Pago" crea el pedido y después muestra un error.
+- **Pagos:** hacer un pago completo en sandbox. `verify` ahora responde `APPROVED` para un pedido ya pagado, y un pedido sin pagar pasa a `CANCELLED` a los 75 minutos (hasta 5 más por la frecuencia de la tarea); los cambios 1 a 3 cubren cómo se ve.
 - **`.env.local.example`** todavía menciona Express en un comentario.

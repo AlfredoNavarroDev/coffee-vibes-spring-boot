@@ -1,7 +1,7 @@
 # Módulo payments — Diseño
 
 **Fecha:** 2026-12-26
-**Estado:** Aprobado, pendiente de implementar
+**Estado:** Aprobado e implementado
 **Versión:** `3.0.0-beta.1`
 
 ## Propósito
@@ -123,8 +123,10 @@ Se leen `type` y `data.id` de la query. Express leía `data.id` como clave del c
 | Sin filas de pago | se cancela |
 | Con filas, Mercado Pago devuelve un cobro aprobado | se procesa el cobro |
 | Con filas, hay un cobro en revisión | se deja |
-| Con filas, sin cobros o solo rechazados | se cancela |
+| Con filas, sin cobros, o solo rechazados o reembolsados | se cancela |
 | Con filas, falla la consulta | se deja para la siguiente pasada |
+
+Antes de cancelar, la tarea vuelve a leer las filas de pago guardadas y deja el pedido si alguna está en `APPROVED`, o en `PENDING` con id de cobro de Mercado Pago: la búsqueda de Mercado Pago puede ir por detrás de un cobro que el webhook o la verificación ya guardaron. Esto prevalece sobre la tabla. Un pedido así retiene stock hasta que un administrador lo cancele.
 
 La cancelación usa la misma transacción que la del administrador: bloquea el pedido, comprueba que siga en `PENDING` y repone el stock. Un fallo en un pedido no detiene los demás.
 
