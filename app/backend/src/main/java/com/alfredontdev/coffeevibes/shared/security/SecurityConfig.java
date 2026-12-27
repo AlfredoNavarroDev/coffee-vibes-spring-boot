@@ -29,6 +29,7 @@ public class SecurityConfig {
                 .requestMatchers("/health", "/api-docs", "/api-docs/**", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/products", "/products/**", "/categories", "/categories/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/auth/register", "/auth/login", "/auth/google").permitAll()
+                .requestMatchers(HttpMethod.POST, "/payments/webhook").permitAll() // signed, checked in the controller
                 // Authorize catalog writes in the filter chain so a non-admin gets 403 before body/id validation runs.
                 .requestMatchers(HttpMethod.POST, "/products", "/categories").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/products/**", "/categories/**").hasRole("ADMIN")

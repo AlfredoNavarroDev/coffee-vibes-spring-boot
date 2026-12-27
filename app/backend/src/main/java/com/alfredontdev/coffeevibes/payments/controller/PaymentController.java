@@ -5,8 +5,10 @@ import com.alfredontdev.coffeevibes.payments.dto.PaymentResponse;
 import com.alfredontdev.coffeevibes.payments.dto.PreferenceResponse;
 import com.alfredontdev.coffeevibes.payments.dto.VerifyResponse;
 import com.alfredontdev.coffeevibes.payments.service.PaymentService;
+import com.alfredontdev.coffeevibes.payments.service.WebhookSignature;
 import com.alfredontdev.coffeevibes.shared.api.ApiResponse;
 import com.alfredontdev.coffeevibes.shared.error.ErrorResponse;
+import com.alfredontdev.coffeevibes.shared.error.UnauthorizedException;
 import com.alfredontdev.coffeevibes.shared.security.AuthenticatedUser;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -18,7 +20,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
@@ -27,9 +31,11 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 public class PaymentController {
 
     private final PaymentService service;
+    private final WebhookSignature signature;
 
-    public PaymentController(PaymentService service) {
+    public PaymentController(PaymentService service, WebhookSignature signature) {
         this.service = service;
+        this.signature = signature;
     }
 
     @PostMapping("/create-preference")
@@ -48,6 +54,22 @@ public class PaymentController {
     public ApiResponse<VerifyResponse> verify(@PathVariable Integer orderId,
                                               @AuthenticationPrincipal AuthenticatedUser user) {
         return ApiResponse.ok(service.verify(user.id(), orderId));
+    }
+
+    /** Public: authenticated by signature. Any non-2xx answer makes Mercado Pago retry. */
+    @PostMapping("/webhook")
+    public ApiResponse<Void> webhook(
+            @RequestParam(name = "type", required = false) String type,
+            @RequestParam(name = "data.id", required = false) String dataId,
+            @RequestHeader(name = "x-signature", required = false) String xSignature,
+            @RequestHeader(name = "x-request-id", required = false) String requestId) {
+        if (!signature.isValid(xSignature, requestId, dataId)) {
+            throw new UnauthorizedException("Firma inválida");
+        }
+        if ("payment".equals(type) && dataId != null && dataId.matches("\\d{1,18}")) {
+            service.receive(Long.parseLong(dataId));
+        }
+        return new ApiResponse<>(true, null, null, null);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
