@@ -98,6 +98,7 @@ class PaymentRecorderTest {
         assertThat(open.getMpPaymentId()).isEqualTo("99");
         assertThat(open.getStatus()).isEqualTo(PaymentStatus.APPROVED);
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+        verify(orders).findForUpdateById(1); // the write must go through the locked read
     }
 
     @Test
@@ -108,6 +109,40 @@ class PaymentRecorderTest {
         recorder.apply(charge("approved", "17.00"));
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PREPARING);
+    }
+
+    /** The order is still PENDING, so only the "status advanced" gate keeps the repeat from paying it. */
+    @Test
+    void aRepeatedApprovalDoesNotActOnTheOrderAgain() {
+        stored("99", PaymentStatus.APPROVED);
+
+        recorder.apply(charge("approved", "17.00"));
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
+    }
+
+    @Test
+    void aRefundMarksThePaymentAndLeavesTheOrder() {
+        Payment p = stored("99", PaymentStatus.APPROVED);
+        order.setStatus(OrderStatus.PAID);
+
+        recorder.apply(charge("refunded", "17.00"));
+
+        assertThat(saved().getStatus()).isEqualTo(PaymentStatus.REFUNDED);
+        assertThat(p.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+    }
+
+    @Test
+    void aChargeStoredForAnotherOrderIsNotSaved() {
+        Payment other = new Payment(2, new BigDecimal("17.00"));
+        other.setMpPaymentId("99");
+        when(payments.findByMpPaymentId("99")).thenReturn(Optional.of(other));
+
+        recorder.apply(charge("approved", "17.00"));
+
+        verify(payments, never()).save(any());
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
     }
 
     @Test
