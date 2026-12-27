@@ -122,14 +122,11 @@ public class OrderService {
     @Transactional
     public OrderResponse updateStatus(Integer id, OrderStatus next) {
         Order order = orders.findForUpdateById(id).orElseThrow(OrderService::notFound);
-        OrderStatus previous = order.getStatus();
-        checkTransition(previous, next);
+        checkTransition(order.getStatus(), next);
         apply(order, next);
-        // the approval may have committed just before the administrator cancelled: nothing else would say so
-        if (previous == OrderStatus.PAID && next == OrderStatus.CANCELLED
-                && payments.findByOrderIdOrderByCreatedAtAscIdAsc(id).stream()
-                        .anyMatch(p -> p.getStatus() == PaymentStatus.APPROVED)) {
-            log.warn("Refund needed: order {} was cancelled after being paid", id);
+        // money may already be charged (PAID, or PENDING with a wrong amount): nothing else would say so
+        if (next == OrderStatus.CANCELLED) {
+            warnIfRefundNeeded(id);
         }
         orders.flush(); // fire @PreUpdate so the response carries the fresh updatedAt
         return mapper.flat(order);
@@ -147,6 +144,17 @@ public class OrderService {
             throw new BadRequestException("El pedido tiene un pago aprobado o en revisión");
         }
         apply(order, OrderStatus.CANCELLED);
+    }
+
+    private void warnIfRefundNeeded(Integer orderId) {
+        List<String> charges = payments.findByOrderIdOrderByCreatedAtAscIdAsc(orderId).stream()
+                .filter(p -> p.getStatus() == PaymentStatus.APPROVED)
+                .map(Payment::getMpPaymentId)
+                .toList();
+        if (!charges.isEmpty()) {
+            log.warn("Refund needed: order {} was cancelled with an approved charge (mpPaymentId: {})",
+                    orderId, charges);
+        }
     }
 
     private void apply(Order order, OrderStatus next) {

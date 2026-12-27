@@ -307,16 +307,19 @@ class OrderServiceTest {
         verify(products, never()).returnStock(anyInt(), anyInt(), any());
     }
 
+    /** A charge with the wrong amount is APPROVED but leaves the order PENDING. */
     @ParameterizedTest
-    @CsvSource({"APPROVED,true", "REJECTED,false"})
-    void cancellingAPaidOrderWarnsAboutTheRefundOnlyIfMoneyWasCharged(PaymentStatus status, boolean warns,
-                                                                    CapturedOutput output) {
-        stored(OrderStatus.PAID);
+    @CsvSource({"PENDING,APPROVED,true", "PAID,APPROVED,true", "PENDING,REJECTED,false", "PAID,REJECTED,false"})
+    void cancellingAnOrderWarnsAboutTheRefundOnlyIfMoneyWasCharged(OrderStatus from, PaymentStatus status,
+                                                                   boolean warns, CapturedOutput output) {
+        stored(from);
         paymentRow(status, "55");
 
         service.updateStatus(1, OrderStatus.CANCELLED);
 
-        assertThat(output.toString().contains("Refund needed: order 1 ")).isEqualTo(warns);
+        assertThat(output.toString()
+                .contains("Refund needed: order 1 was cancelled with an approved charge (mpPaymentId: [55])"))
+                .isEqualTo(warns);
     }
 
     @Test
