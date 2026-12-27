@@ -34,7 +34,7 @@ Como en Express, un `ADMIN` que no es el dueño recibe 403.
 | Sin pago registrado | 404 `NOT_FOUND` | "Pago no encontrado" |
 | Verificar sin preferencia | 404 `NOT_FOUND` | "No hay una preferencia de pago para este pedido" |
 | Fallo de Mercado Pago al verificar | 502 `MP_ERROR` | "Error al consultar Mercado Pago" |
-| Webhook sin firma válida | 401 `UNAUTHORIZED` | el general |
+| Webhook sin firma válida | 401 `UNAUTHORIZED` | "Firma inválida" |
 
 El detalle del error de Mercado Pago se registra en el log y no se devuelve al cliente.
 
@@ -42,7 +42,7 @@ El detalle del error de Mercado Pago se registra en el log y no se devuelve al c
 
 `id`, `orderId`, `mpPaymentId`, `mpPreferenceId`, `status`, `amount` (cadena con dos decimales), `createdAt`, `updatedAt`.
 
-Los endpoints de `orders` devuelven el mismo objeto en `payment`, o `null`. Cuando hay varias filas se devuelve la aprobada (la más antigua si hay dos) y, si no hay ninguna, la más reciente. El listado lee los pagos de todos los pedidos en una sola consulta.
+Los endpoints de `orders` devuelven el mismo objeto en `payment`, o `null`, salvo `PATCH /orders/{id}/status`, que omite el campo. Cuando hay varias filas se devuelve la aprobada (la más antigua si hay dos) y, si no hay ninguna, la más reciente. El listado lee los pagos de todos los pedidos en una sola consulta.
 
 ## Preferencia
 
@@ -66,7 +66,7 @@ Los medios offline se excluyen para que no llegue un cobro días después de ven
 El webhook, la verificación y el vencimiento pasan por el mismo método, que recibe el cobro leído de la API de Mercado Pago. Del webhook solo se usa el id.
 
 1. La consulta a Mercado Pago se hace fuera de la transacción.
-2. En una transacción, bloquear la fila del pedido (`OrderRepository.findForUpdateById`).
+2. En una transacción, bloquear la fila del pedido (`OrderRepository.findForUpdateById`). Un cobro ajeno por fecha se ignora aquí (ver "Cobros anteriores al pedido").
 3. Buscar la fila por `mpPaymentId`. Si no existe, ocupar la fila abierta o insertar otra.
 4. El estado solo avanza: `PENDING` < `REJECTED` < `APPROVED` < `REFUNDED`. Un aviso repetido o atrasado no cambia nada.
 5. Solo al pasar a `APPROVED` se actúa sobre el pedido.
@@ -77,6 +77,10 @@ El webhook, la verificación y el vencimiento pasan por el mismo método, que re
 | `rejected`, `cancelled` | `REJECTED` |
 | `refunded`, `charged_back` | `REFUNDED` |
 | cualquier otro | `PENDING` |
+
+### Cobros anteriores al pedido
+
+`external_reference` es solo el id del pedido, la base empieza vacía (los ids vuelven a empezar en 1) y Express usó esos mismos ids en Mercado Pago. Por eso un cobro creado (`date_created`) más de 5 minutos antes del `createdAt` del pedido se ignora: no se guarda, no cambia el pedido, no cuenta en la respuesta de la verificación y no impide el vencimiento. Se registra un `warn` con el id del pedido y el del cobro. Los 5 minutos cubren la diferencia entre relojes. Un cobro sin fecha de creación no se ignora.
 
 ### Efecto sobre el pedido
 
@@ -95,7 +99,7 @@ Un rechazo no repone stock ni cambia el pedido. Un reembolso o contracargo de un
 - Si el pedido ya no está en `PENDING`, no se consulta a Mercado Pago: responde `{status, alreadyProcessed: true}`. `status` es `APPROVED` si hay un pago aprobado y el pedido no está cancelado; si no, el estado del pedido. Express devolvía `PAID` y el frontend lo mostraba como pago rechazado.
 - Si no hay ninguna fila de pago: 404.
 - Se buscan los cobros del pedido por `external_reference` y se procesan todos. Express solo miraba el último, y un rechazo posterior podía tapar un aprobado.
-- Sin resultados: `{status: "PENDING", message: "No se encontraron pagos en Mercado Pago"}`.
+- Sin resultados, o solo cobros anteriores al pedido: `{status: "PENDING", message: "No se encontraron pagos en Mercado Pago"}`.
 - Con resultados: `{status, orderStatus}` del cobro aprobado o, si no hay, del más reciente. `status` es el `PaymentStatus` y `orderStatus` el estado de Mercado Pago, como en Express.
 
 ## Webhook
@@ -115,7 +119,7 @@ Se leen `type` y `data.id` de la query. Express leía `data.id` como clave del c
 
 ## Vencimiento de pedidos `PENDING`
 
-- `ORDER_PAYMENT_TTL`, 60 minutos por defecto. La preferencia expira al cumplirse.
+- `ORDER_PAYMENT_TTL`, 60 minutos por defecto. Un número sin unidad son minutos; un valor vacío, cero o negativo detiene el arranque. La preferencia expira al cumplirse.
 - Una tarea programada, cada 5 minutos, revisa los pedidos `PENDING` con más de `TTL + 15 min`.
 
 | Situación del pedido | Acción |

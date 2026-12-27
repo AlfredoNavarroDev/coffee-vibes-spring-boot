@@ -97,7 +97,7 @@ Crear un pedido reserva el stock, y solo cancelarlo lo devuelve. Los precios se 
 | `READY` | `DELIVERED` |
 | `DELIVERED`, `CANCELLED` | ninguno |
 
-Cada cobro de Mercado Pago se procesa una sola vez, llegue por el webhook, por la verificación o por la tarea de vencimiento. Un rechazo no cambia el pedido y el stock sigue reservado. Los pedidos sin pagar se cancelan y devuelven su stock cuando pasan `ORDER_PAYMENT_TTL` más 15 minutos (la tarea corre cada 5 minutos), salvo que conste un cobro aprobado o en revisión, o que Mercado Pago no responda. Un cobro para un pedido cancelado o ya pagado se guarda y se registra en el log para reembolsarlo a mano.
+Cada cobro de Mercado Pago se procesa una sola vez, llegue por el webhook, por la verificación o por la tarea de vencimiento. Un rechazo no cambia el pedido y el stock sigue reservado. Los pedidos sin pagar se cancelan y devuelven su stock cuando pasan `ORDER_PAYMENT_TTL` más 15 minutos (la tarea corre cada 5 minutos), salvo que conste un cobro aprobado o en revisión, o que Mercado Pago no responda. Un cobro para un pedido cancelado o ya pagado se guarda y se registra en el log para reembolsarlo a mano, siempre que llegue el aviso del webhook (la verificación y el vencimiento solo consultan pedidos en `PENDING`). Los cobros creados más de 5 minutos antes que el pedido se ignoran: son de otro pedido que tuvo el mismo id.
 
 La autenticación usa el header `Authorization: Bearer <token>`. Los errores tienen este formato:
 
@@ -193,7 +193,7 @@ Requiere PostgreSQL 15 o superior.
 | `CORS_ORIGIN` | Orígenes permitidos, separados por comas |
 | `MP_ACCESS_TOKEN` | Token de la API de Mercado Pago. El backend arranca sin él, pero los pagos fallan |
 | `MP_WEBHOOK_SECRET` | Clave secreta del webhook. Sin ella el webhook responde 401 |
-| `ORDER_PAYMENT_TTL` | Tiempo para pagar un pedido (por defecto `60m`) |
+| `ORDER_PAYMENT_TTL` | Tiempo para pagar un pedido (por defecto `60m`; un número sin unidad son minutos y debe ser positivo) |
 | `FRONTEND_URL` | URL del frontend, a la que vuelve Mercado Pago (por defecto `http://localhost:3001`) |
 | `PORT` | Puerto (por defecto `3000`) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Opcionales. Crean el primer administrador si no existe ninguno (contraseña de 8 caracteres o más); definir las dos o ninguna. `ADMIN_EMAIL` debe tener el formato que exige el login (dominio con punto) o el arranque falla. Si el email ya es de un cliente, no se crea nada y se registra un aviso |
