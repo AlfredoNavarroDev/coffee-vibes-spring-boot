@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-12-26
 **Estado:** Aprobado e implementado
-**Versión:** `3.0.0-alpha.4`
+**Versión:** `3.0.0-alpha.4`, actualizado en `3.0.0-beta.1.1` (cancelación de pedidos pagados y límites)
 
 ## Propósito
 
@@ -52,12 +52,15 @@ Los datos históricos salen de las copias:
 | `addressId` | entero, opcional | "Direccion invalida" |
 | `notes` | texto, opcional; vacío se guarda como `null` | |
 | `items` | al menos uno, sin elementos `null` | "Debe incluir al menos un producto" |
+| `items` | 20 líneas como máximo | "Máximo 20 productos por pedido" |
 | `items[].productId` | obligatorio | "Producto invalido" |
 | `items[].productSizeId` | entero, opcional | |
 | `items[].quantity` | obligatorio, mínimo 1 | "Cantidad debe ser mayor a 0" |
+| `items[].quantity` | máximo 100 | "Cantidad máxima 100" |
 | `items[].modifiers` | opcional; cada uno con `modifierId` | |
+| `items[].modifiers` | 20 como máximo | "Máximo 20 modificadores por producto" |
 
-Un valor de tipo JSON incorrecto (por ejemplo `"addressId": "abc"`) no llega a estas reglas: responde 400 `BAD_REQUEST` "Cuerpo de la petición inválido", como en los demás módulos. Un número decimal en un campo entero no se rechaza: se trunca.
+Un valor de tipo JSON incorrecto (por ejemplo `"addressId": "abc"`) no llega a estas reglas: responde 400 `BAD_REQUEST` "Cuerpo de la petición inválido", como en los demás módulos. Un número decimal en un campo entero responde el mismo 400 `BAD_REQUEST` (no se trunca).
 
 ### Transacción
 
@@ -84,6 +87,8 @@ Los errores de los pasos 2 a 4 llevan `code` y `message` propios, sin `details`,
 
 - El stock se **reserva** al crear el pedido.
 - Se **libera** solo al cancelarlo, sumando las cantidades por producto, también si el producto está inactivo.
+- Cancelar un pedido `PAID` no reembolsa el cobro: el `ADMIN` lo hace a mano en Mercado Pago. Si consta un cobro aprobado, se registra un `warn` "Refund needed".
+- La tarea de vencimiento usa `OrderService.expire`, que solo cancela un pedido `PENDING` sin cobro aprobado ni en revisión guardado.
 - Un pago rechazado no repone stock. Es una regla para `payments`: así no se repone dos veces ni se paga un pedido sin stock reservado.
 
 Transiciones válidas:
@@ -91,7 +96,7 @@ Transiciones válidas:
 | Desde | Hacia |
 |---|---|
 | `PENDING` | `PAID`, `CANCELLED` |
-| `PAID` | `PREPARING`, `READY`, `DELIVERED` |
+| `PAID` | `PREPARING`, `READY`, `DELIVERED`, `CANCELLED` (solo `ADMIN`) |
 | `PREPARING` | `READY`, `DELIVERED` |
 | `READY` | `DELIVERED` |
 | `DELIVERED`, `CANCELLED` | ninguno |
@@ -102,7 +107,7 @@ El `PATCH` acepta los cinco estados de Express más `CANCELLED`; otro valor resp
 |---|---|
 | Mismo estado o anterior | "No se puede retroceder a un estado anterior" |
 | Desde `PENDING` a un estado posterior a `PAID` | "El pedido debe estar pagado antes de avanzar" |
-| Cancelar un pedido que no está en `PENDING` | "Solo se puede cancelar un pedido pendiente" |
+| Cancelar un pedido que no está en `PENDING` ni en `PAID` | "Solo se puede cancelar un pedido pendiente o pagado" |
 | Cambiar un pedido cancelado | "El pedido está cancelado" |
 
 El cambio de estado bloquea la fila del pedido, para que dos cancelaciones simultáneas repongan el stock una sola vez.

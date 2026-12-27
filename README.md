@@ -16,7 +16,7 @@ Esta es la tercera generación de Coffee Vibes. La versión mayor identifica la 
 
 ## Estado de la migración
 
-Versión actual del backend: `3.0.0-beta.1`.
+Versión actual del backend: `3.0.0-beta.1.1`.
 
 | Etapa | Módulos | Estado |
 |-------|---------|--------|
@@ -92,10 +92,16 @@ Crear un pedido reserva el stock, y solo cancelarlo lo devuelve. Los precios se 
 | Estado actual | Puede pasar a |
 |---------------|---------------|
 | `PENDING` | `PAID`, `CANCELLED` |
-| `PAID` | `PREPARING`, `READY`, `DELIVERED` |
+| `PAID` | `PREPARING`, `READY`, `DELIVERED`, `CANCELLED` |
 | `PREPARING` | `READY`, `DELIVERED` |
 | `READY` | `DELIVERED` |
 | `DELIVERED`, `CANCELLED` | ninguno |
+
+Cancelar un pedido pagado lo hace un `ADMIN`: devuelve el stock, pero **no reembolsa nada**. El reembolso se hace a mano en Mercado Pago; si consta un cobro aprobado, el log lo recuerda con `Refund needed`.
+
+Límites de un pedido: 20 líneas, 100 unidades por línea y 20 modificadores por línea (400 `VALIDATION_ERROR`). Un decimal en un campo entero del cuerpo (`"quantity": 1.5`) responde 400 `BAD_REQUEST`.
+
+Mientras conste un cobro en revisión, `create-preference` responde 400 "Tu pago está en revisión". No elimina los cobros dobles: un checkout abierto antes sigue pudiendo pagarse, y el backend solo conoce el cobro en revisión si le llegó por el webhook o la verificación.
 
 Cada cobro de Mercado Pago se procesa una sola vez, llegue por el webhook, por la verificación o por la tarea de vencimiento. Un rechazo no cambia el pedido y el stock sigue reservado. Los pedidos sin pagar se cancelan y devuelven su stock cuando pasan `ORDER_PAYMENT_TTL` más 15 minutos (la tarea corre cada 5 minutos), salvo que conste un cobro aprobado o en revisión, o que Mercado Pago no responda. Un cobro para un pedido cancelado o ya pagado se guarda y se registra en el log para reembolsarlo a mano, siempre que llegue el aviso del webhook (la verificación y el vencimiento solo consultan pedidos en `PENDING`). Los cobros creados más de 5 minutos antes que el pedido se ignoran: son de otro pedido que tuvo el mismo id.
 
@@ -105,7 +111,9 @@ La autenticación usa el header `Authorization: Bearer <token>`. Los errores tie
 { "success": false, "error": { "code": "VALIDATION_ERROR", "message": "Datos inválidos", "details": [] } }
 ```
 
-Con el backend levantado, Swagger UI está en `http://localhost:3000/api/api-docs` y el JSON de OpenAPI en `http://localhost:3000/api/v3/api-docs`.
+`/auth/login`, `/auth/google` y `/auth/register` tienen un límite de peticiones por minuto y dirección, con un contador por ruta: 10, 10 y 5. Al superarlo responden 429 `TOO_MANY_REQUESTS` "Demasiados intentos, espera un momento". El contador está en memoria y usa la dirección de la conexión: detrás de un proxy (y puede que también detrás de Docker) varios usuarios comparten el mismo. Detrás de un proxy de confianza hay que definir `SERVER_FORWARD_HEADERS_STRATEGY=native`; sin proxy no se debe activar.
+
+Con el backend levantado, Swagger UI está en `http://localhost:3000/api/api-docs` y el JSON de OpenAPI en `http://localhost:3000/api/v3/api-docs`. Son públicos también con el perfil `prod`.
 
 ## Levantar en desarrollo
 
@@ -148,13 +156,19 @@ npm run dev
 
 Compose levanta backend y frontend, pero **no incluye PostgreSQL**: la base de datos debe existir; el backend crea el esquema.
 
+Hay dos archivos de variables:
+
+- `app/backend/.env`: las del backend, que se leen al arrancar el contenedor.
+- `app/.env`: `NEXT_PUBLIC_API_URL` y `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, que quedan fijadas al **construir** el frontend. Si cambian, hay que reconstruir. Sin definir `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, Compose avisa de que la variable está vacía.
+
 ```bash
 cp app/backend/.env.example app/backend/.env   # y completar los valores
+cp app/.env.example app/.env                   # y completar los valores
 cd app
 docker compose up --build
 ```
 
-El backend usa el perfil `prod` dentro del contenedor. Para el login con Google en el frontend, definir `NEXT_PUBLIC_GOOGLE_CLIENT_ID` en el entorno o en `app/.env` antes de construir.
+El backend corre dentro del contenedor con un usuario sin privilegios y con el perfil `prod`, que usa el enlace de pago real de Mercado Pago. Para probar pagos en sandbox, añadir `APP_MP_SANDBOX=true` a `app/backend/.env`, junto con credenciales de prueba.
 
 ## Configurar el webhook de Mercado Pago
 
@@ -190,12 +204,14 @@ Requiere PostgreSQL 15 o superior.
 | `JWT_SECRET` | Clave HS256, mínimo 32 bytes |
 | `JWT_EXPIRES_IN` | Vigencia del token (por defecto `24h`) |
 | `GOOGLE_CLIENT_ID` | Verificación del `id_token` de Google |
-| `CORS_ORIGIN` | Orígenes permitidos, separados por comas |
+| `CORS_ORIGIN` | Orígenes permitidos, separados por comas. Coincidencia exacta (esquema, host y puerto); no se admiten comodines |
 | `MP_ACCESS_TOKEN` | Token de la API de Mercado Pago. El backend arranca sin él, pero los pagos fallan |
 | `MP_WEBHOOK_SECRET` | Clave secreta del webhook. Sin ella el webhook responde 401 |
 | `ORDER_PAYMENT_TTL` | Tiempo para pagar un pedido (por defecto `60m`; un número sin unidad son minutos y debe ser positivo) |
 | `FRONTEND_URL` | URL del frontend, a la que vuelve Mercado Pago (por defecto `http://localhost:3001`) |
 | `PORT` | Puerto (por defecto `3000`) |
+| `APP_MP_SANDBOX` | `true` para que `initPoint` sea el enlace de sandbox (por defecto `false`; el perfil `dev` ya lo activa) |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | `native` detrás de un proxy de confianza, para que el límite de peticiones vea la dirección del cliente |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Opcionales. Crean el primer administrador si no existe ninguno (contraseña de 8 caracteres o más); definir las dos o ninguna. `ADMIN_EMAIL` debe tener el formato que exige el login (dominio con punto) o el arranque falla. Si el email ya es de un cliente, no se crea nada y se registra un aviso |
 | `ADMIN_NAME` | Nombre de ese administrador (por defecto `Admin`) |
 
@@ -219,6 +235,6 @@ cd app/backend
 El pedido guarda copias de la dirección de entrega y de los nombres de producto, tamaño y modificador, para que el historial no cambie.
 
 - Roles: `CUSTOMER` | `ADMIN`
-- Estados de pedido: `PENDING → PAID → PREPARING → READY → DELIVERED`, más `CANCELLED`, solo desde `PENDING`
+- Estados de pedido: `PENDING → PAID → PREPARING → READY → DELIVERED`, más `CANCELLED`, desde `PENDING` o `PAID`
 - Tipos de producto: `grano` | `molido` | `bebida` | `accesorio`
 - Tamaños: `SMALL` | `MEDIUM` | `LARGE`

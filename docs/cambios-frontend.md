@@ -2,9 +2,9 @@
 
 El frontend (`app/frontend`) no se modifica durante la migración. Aquí se anota lo que habrá que cambiar para que funcione bien contra el backend Spring Boot. Se actualiza al cerrar cada módulo.
 
-**Última revisión:** 2026-12-27, tras implementar `payments`.
+**Última revisión:** 2026-12-27, tras el endurecimiento (`3.0.0-beta.1.1`).
 
-Las rutas son relativas a `app/frontend/src`. Al aplicar cambios, sube la versión en `package.json` y su lockfile (hoy `0.1.0`).
+Las rutas son relativas a `app/frontend/src`. Al aplicar cambios, sube la versión en `package.json` y su lockfile (hoy `0.1.1`, que solo añadió `output: "standalone"` para la imagen Docker).
 
 ## Necesarios
 
@@ -16,7 +16,7 @@ Sin estos cambios algo se ve mal o muestra un dato incorrecto.
 | 2 | "Ingresos confirmados" sumaría los pedidos cancelados, porque cuenta todo lo que no sea `PENDING` | `components/admin/admin-dashboard.tsx` | Excluir también `CANCELLED` |
 | 3 | La línea de progreso de un pedido cancelado sale con todos los pasos sin marcar | `components/store/order-timeline.tsx` | Mostrar un aviso de "Pedido cancelado" en lugar de la línea |
 | 4 | El panel ofrece saltar de `PENDING` a `PREPARING`, `READY` o `DELIVERED`, y el backend responde 400 | `lib/order-status.ts` (`availableNextStatuses`) | Desde `PENDING` ofrecer solo `PAID` |
-| 5 | No hay botón para cancelar ni filtro de cancelados | `components/admin/admin-order-detail.tsx`, `components/admin/admin-orders-list.tsx` | Botón "Cancelar pedido" (con confirmación) solo en `PENDING`, y filtro "Cancelado" |
+| 5 | No hay botón para cancelar ni filtro de cancelados | `components/admin/admin-order-detail.tsx`, `components/admin/admin-orders-list.tsx` | Botón "Cancelar pedido" (con confirmación) en `PENDING` y `PAID`, y filtro "Cancelado". En `PAID`, avisar de que cancelar no reembolsa: hay que hacerlo a mano en Mercado Pago |
 
 ## Recomendados
 
@@ -30,6 +30,9 @@ Sin estos cambios algo se ve mal o muestra un dato incorrecto.
 | 11 | La referencia de una dirección no se puede borrar: el formulario omite el campo vacío (ya pasaba con Express) | `components/store/address-form.tsx` | Enviar `""` al editar |
 | 12 | El detalle de un pedido pendiente llama a `verify` cada 5 segundos sin límite, y cada llamada con preferencia consulta a Mercado Pago | `components/store/order-detail-view.tsx` | Consultar con menos frecuencia y parar tras unos minutos |
 | 13 | El checkout abre Mercado Pago con `window.open` después de un `await`, y el navegador puede bloquearlo | `components/store/checkout-view.tsx` | Redirigir la pestaña actual o abrir la ventana antes del `await` |
+| 14 | Superar el límite de `/auth/*` responde 429 "Demasiados intentos, espera un momento". Hoy sale como un aviso de error más | `components/auth/login-form.tsx`, `components/auth/register-form.tsx` | Comprobar que el mensaje se muestra y desactivar el botón unos segundos |
+| 15 | "Pagar ahora" con un cobro en revisión responde 400 "Tu pago está en revisión" y hoy sale como error | `components/store/order-detail-view.tsx` | Mostrarlo como información y ocultar o desactivar "Pagar ahora" |
+| 16 | El carrito puede superar los límites del pedido (20 líneas, 100 unidades por línea, 20 modificadores). El backend responde "Datos inválidos" y el motivo va en `details`, que no se muestra | `store/cart.store.ts`, `components/store/checkout-view.tsx` | Aplicar los límites en el carrito y mostrar el mensaje de `details` |
 
 ## Al probar contra Spring
 
