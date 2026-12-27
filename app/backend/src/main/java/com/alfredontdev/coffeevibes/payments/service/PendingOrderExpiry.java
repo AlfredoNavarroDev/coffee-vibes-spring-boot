@@ -48,7 +48,7 @@ public class PendingOrderExpiry {
         for (Integer id : orders.findIdsByStatusCreatedBefore(OrderStatus.PENDING, cutoff)) {
             try {
                 if (!moneyMayBeOnTheWay(id)) {
-                    orderService.updateStatus(id, OrderStatus.CANCELLED);
+                    orderService.expire(id);
                     log.info("Order {} expired unpaid", id);
                 }
             } catch (BadRequestException e) {

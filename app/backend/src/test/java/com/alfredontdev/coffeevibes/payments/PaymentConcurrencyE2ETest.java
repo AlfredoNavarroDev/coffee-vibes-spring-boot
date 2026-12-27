@@ -2,7 +2,6 @@ package com.alfredontdev.coffeevibes.payments;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.alfredontdev.coffeevibes.orders.entity.OrderStatus;
 import com.alfredontdev.coffeevibes.orders.service.OrderService;
 import com.alfredontdev.coffeevibes.payments.gateway.GatewayPayment;
 import com.alfredontdev.coffeevibes.payments.service.PaymentRecorder;
@@ -113,14 +112,14 @@ class PaymentConcurrencyE2ETest {
     }
 
     @Test
-    void anApprovalRacingACancellationNeverPaysACancelledOrder(CapturedOutput output) throws Exception {
+    void anApprovalRacingTheExpiryNeverCancelsAPaidOrder(CapturedOutput output) throws Exception {
         for (int round = 0; round < ROUNDS; round++) {
             int id = newOrder();
             boolean[] cancelled = {false};
 
             together(() -> recorder.apply(approved(id)), () -> {
                 try {
-                    orderService.updateStatus(id, OrderStatus.CANCELLED);
+                    orderService.expire(id);
                     cancelled[0] = true;
                 } catch (BadRequestException alreadyPaid) {
                     // the approval won

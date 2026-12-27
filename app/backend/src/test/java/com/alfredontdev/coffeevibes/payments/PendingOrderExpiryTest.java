@@ -82,7 +82,7 @@ class PendingOrderExpiryTest {
 
         expiry.run();
 
-        verify(orderService).updateStatus(1, OrderStatus.CANCELLED);
+        verify(orderService).expire(1);
         verifyNoInteractions(gateway);
     }
 
@@ -97,7 +97,7 @@ class PendingOrderExpiryTest {
         expiry.run();
 
         verify(recorder).apply(charge(status));
-        verify(orderService, org.mockito.Mockito.times(cancelled ? 1 : 0)).updateStatus(1, OrderStatus.CANCELLED);
+        verify(orderService, org.mockito.Mockito.times(cancelled ? 1 : 0)).expire(1);
     }
 
     @Test
@@ -105,12 +105,12 @@ class PendingOrderExpiryTest {
         expired(1, 2, 3);
         when(payments.existsByOrderId(1)).thenReturn(true);
         when(gateway.searchPayments(1)).thenThrow(new PaymentGatewayException("down"));
-        when(orderService.updateStatus(2, OrderStatus.CANCELLED)).thenThrow(new BadRequestException("paid"));
+        doThrow(new BadRequestException("paid")).when(orderService).expire(2);
 
         expiry.run();
 
-        verify(orderService, never()).updateStatus(1, OrderStatus.CANCELLED);
-        verify(orderService).updateStatus(3, OrderStatus.CANCELLED);
+        verify(orderService, never()).expire(1);
+        verify(orderService).expire(3);
     }
 
     private void storedRow(int orderId, PaymentStatus status, String mpPaymentId) {
@@ -130,7 +130,7 @@ class PendingOrderExpiryTest {
 
         expiry.run();
 
-        verify(orderService, never()).updateStatus(1, OrderStatus.CANCELLED);
+        verify(orderService, never()).expire(1);
     }
 
     @Test
@@ -141,7 +141,7 @@ class PendingOrderExpiryTest {
         expiry.run();
 
         verify(gateway).searchPayments(1);
-        verify(orderService).updateStatus(1, OrderStatus.CANCELLED);
+        verify(orderService).expire(1);
     }
 
     @Test
@@ -153,8 +153,8 @@ class PendingOrderExpiryTest {
 
         expiry.run();
 
-        verify(orderService, never()).updateStatus(1, OrderStatus.CANCELLED);
-        verify(orderService).updateStatus(2, OrderStatus.CANCELLED);
+        verify(orderService, never()).expire(1);
+        verify(orderService).expire(2);
     }
 
     @Test
@@ -170,7 +170,7 @@ class PendingOrderExpiryTest {
         InOrder applied = inOrder(recorder);
         applied.verify(recorder).apply(charge("approved"));
         applied.verify(recorder).apply(newest);
-        verify(orderService, never()).updateStatus(1, OrderStatus.CANCELLED);
+        verify(orderService, never()).expire(1);
     }
 
     @Test
@@ -182,6 +182,6 @@ class PendingOrderExpiryTest {
 
         expiry.run();
 
-        verify(orderService).updateStatus(1, OrderStatus.CANCELLED);
+        verify(orderService).expire(1);
     }
 }

@@ -240,7 +240,7 @@ class OrderServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"PENDING,PAID", "PENDING,CANCELLED", "PAID,PREPARING", "PAID,DELIVERED", "PREPARING,READY",
+    @CsvSource({"PENDING,PAID", "PENDING,CANCELLED", "PAID,CANCELLED", "PAID,PREPARING", "PAID,DELIVERED", "PREPARING,READY",
             "READY,DELIVERED"})
     void allowsForwardTransitions(OrderStatus from, OrderStatus to) {
         Order order = stored(from);
@@ -257,8 +257,9 @@ class OrderServiceTest {
             "READY,PREPARING,No se puede retroceder a un estado anterior",
             "PENDING,PREPARING,El pedido debe estar pagado antes de avanzar",
             "PENDING,DELIVERED,El pedido debe estar pagado antes de avanzar",
-            "PAID,CANCELLED,Solo se puede cancelar un pedido pendiente",
-            "DELIVERED,CANCELLED,Solo se puede cancelar un pedido pendiente",
+            "PREPARING,CANCELLED,Solo se puede cancelar un pedido pendiente o pagado",
+            "READY,CANCELLED,Solo se puede cancelar un pedido pendiente o pagado",
+            "DELIVERED,CANCELLED,Solo se puede cancelar un pedido pendiente o pagado",
             "CANCELLED,PAID,El pedido está cancelado",
             "CANCELLED,CANCELLED,El pedido está cancelado"})
     void rejectsOtherTransitions(OrderStatus from, OrderStatus to, String message) {
@@ -269,6 +270,30 @@ class OrderServiceTest {
                 .hasMessage(message);
         assertThat(order.getStatus()).isEqualTo(from);
         verify(products, never()).returnStock(anyInt(), anyInt(), any());
+    }
+
+    @Test
+    void expireNeverCancelsAPaidOrder() {
+        Order order = stored(OrderStatus.PAID);
+
+        assertThatThrownBy(() -> service.expire(1)).isInstanceOf(BadRequestException.class)
+                .hasMessage("El pedido ya no está pendiente");
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+        verify(products, never()).returnStock(anyInt(), anyInt(), any());
+    }
+
+    @Test
+    void expireCancelsAPendingOrderAndReturnsTheStock() {
+        Order order = stored(OrderStatus.PENDING);
+        OrderItem item = new OrderItem();
+        item.setProduct(latte);
+        item.setQuantity(2);
+        order.addItem(item);
+
+        service.expire(1);
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        verify(products).returnStock(eq(1), eq(2), any());
     }
 
     @Test

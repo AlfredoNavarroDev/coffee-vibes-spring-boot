@@ -119,12 +119,26 @@ public class OrderService {
     public OrderResponse updateStatus(Integer id, OrderStatus next) {
         Order order = orders.findForUpdateById(id).orElseThrow(OrderService::notFound);
         checkTransition(order.getStatus(), next);
+        apply(order, next);
+        orders.flush(); // fire @PreUpdate so the response carries the fresh updatedAt
+        return mapper.flat(order);
+    }
+
+    /** For the expiry job: an order paid meanwhile must not be cancelled, although an administrator may do it. */
+    @Transactional
+    public void expire(Integer id) {
+        Order order = orders.findForUpdateById(id).orElseThrow(OrderService::notFound);
+        if (order.getStatus() != OrderStatus.PENDING) {
+            throw new BadRequestException("El pedido ya no está pendiente");
+        }
+        apply(order, OrderStatus.CANCELLED);
+    }
+
+    private void apply(Order order, OrderStatus next) {
         order.setStatus(next);
         if (next == OrderStatus.CANCELLED) {
             returnStock(order);
         }
-        orders.flush(); // fire @PreUpdate so the response carries the fresh updatedAt
-        return mapper.flat(order);
     }
 
     static NotFoundException notFound() {
@@ -159,8 +173,8 @@ public class OrderService {
         if (current == OrderStatus.CANCELLED) {
             error = "El pedido está cancelado";
         } else if (next == OrderStatus.CANCELLED) {
-            if (current != OrderStatus.PENDING) {
-                error = "Solo se puede cancelar un pedido pendiente";
+            if (current != OrderStatus.PENDING && current != OrderStatus.PAID) {
+                error = "Solo se puede cancelar un pedido pendiente o pagado";
             }
         } else if (next.ordinal() <= current.ordinal()) {
             error = "No se puede retroceder a un estado anterior";

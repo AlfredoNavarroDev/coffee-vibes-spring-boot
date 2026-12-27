@@ -394,6 +394,18 @@ class OrderE2ETest {
     }
 
     @Test
+    void anAdminCancelsAPaidOrderAndTheStockComesBack() throws Exception {
+        int id = create(local(muffinLine(1)));
+        changeStatus("ADMIN", id, "{\"status\":\"PAID\"}").andExpect(status().isOk());
+
+        changeStatus("ADMIN", id, "{\"status\":\"CANCELLED\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"));
+
+        assertThat(stockOf(muffin)).isEqualTo(1);
+    }
+
+    @Test
     void statusChangesAreRejectedForCustomersBadValuesAndUnknownIds() throws Exception {
         int id = create(local(muffinLine(1)));
 
