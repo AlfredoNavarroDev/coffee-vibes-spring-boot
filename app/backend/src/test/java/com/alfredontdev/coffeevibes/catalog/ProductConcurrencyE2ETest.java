@@ -43,17 +43,20 @@ class ProductConcurrencyE2ETest {
     @Autowired CategoryRepository categories;
     @Autowired ProductRepository products;
 
+    private Category cafe;
+    private Product p;
+
     @AfterEach
     void cleanUp() {
-        products.deleteAll();
-        categories.deleteAll();
+        if (p != null) products.delete(p);
+        if (cafe != null) categories.delete(cafe);
     }
 
     @Test
     void concurrentPutAndStockPatchBothPersist() throws Exception {
         String admin = "Bearer " + jwt.generateToken(1, "admin@x.com", "ADMIN");
-        Category cafe = categories.save(category("Café", "cafe"));
-        Product p = products.save(product(cafe, "Inicial", "bebida", "4.50"));
+        cafe = categories.save(category("Café", "cafe"));
+        p = products.save(product(cafe, "Inicial", "bebida", "4.50"));
         int id = p.getId();
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
