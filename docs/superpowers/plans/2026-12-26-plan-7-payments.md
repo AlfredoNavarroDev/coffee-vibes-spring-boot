@@ -2519,7 +2519,7 @@ CORS_ORIGIN=http://localhost:3001
   - Update "Última revisión".
 - [ ] **Step 7: Spec** — set `**Estado:** Aprobado e implementado`.
 - [ ] **Step 8: Verify** — `./mvnw -q test`; all green.
-- [ ] **Step 9: Commit** — `git commit -m "docs: document the payments module"` with the version bump in `chore: bump backend to 3.0.0-beta.1`.
+- [ ] **Step 9: Two commits** — first `pom.xml` and `OpenApiConfig.java` as `chore: bump backend to 3.0.0-beta.1`, then the documentation as `docs: document the payments module`.
 
 ---
 
