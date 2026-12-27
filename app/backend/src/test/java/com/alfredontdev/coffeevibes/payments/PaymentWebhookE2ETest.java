@@ -1,6 +1,8 @@
 package com.alfredontdev.coffeevibes.payments;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -105,6 +107,7 @@ class PaymentWebhookE2ETest {
         mvc.perform(notice("payment", "not-a-number")).andExpect(status().isOk());
         mvc.perform(notice("payment", "502")).andExpect(status().isOk());
 
+        verify(gateway, never()).findPayment(501L); // the merchant_order notice must not be read as a charge
         assertThat(orderStatus()).isEqualTo("PENDING");
     }
 

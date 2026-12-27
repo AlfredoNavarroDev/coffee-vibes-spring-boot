@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class WebhookSignatureTest {
 
     // printf 'id:abc123;request-id:req-1;ts:1700000000;' | openssl dgst -sha256 -hmac test-secret
-    private static final String SIGNED = sign("id:abc123;request-id:req-1;ts:1700000000;", "test-secret");
+    private static final String SIGNED = "6c496ca9e1d426b70be9a287cae12bf859b06b4f80446e66bc067d73da7b634b";
 
     private final WebhookSignature signature =
             new WebhookSignature(new MercadoPagoProperties("t", "test-secret", false));

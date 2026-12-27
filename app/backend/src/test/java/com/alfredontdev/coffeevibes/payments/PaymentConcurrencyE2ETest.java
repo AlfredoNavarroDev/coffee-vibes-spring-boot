@@ -19,8 +19,11 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -29,6 +32,7 @@ import org.springframework.test.context.ActiveProfiles;
 @SpringBootTest
 @ActiveProfiles("dev")
 @Import(PostgresTestContainerConfig.class)
+@ExtendWith(OutputCaptureExtension.class)
 class PaymentConcurrencyE2ETest {
 
     private static final int ROUNDS = 10;
@@ -108,7 +112,7 @@ class PaymentConcurrencyE2ETest {
     }
 
     @Test
-    void anApprovalRacingACancellationNeverPaysACancelledOrder() throws Exception {
+    void anApprovalRacingACancellationNeverPaysACancelledOrder(CapturedOutput output) throws Exception {
         for (int round = 0; round < ROUNDS; round++) {
             int id = newOrder();
             boolean[] cancelled = {false};
@@ -123,6 +127,10 @@ class PaymentConcurrencyE2ETest {
             });
 
             assertThat(orderStatus(id)).as("round %d", round).isEqualTo(cancelled[0] ? "CANCELLED" : "PAID");
+            // a cancel that wins means the approval saw CANCELLED; otherwise it overwrote a PAID order unseen
+            if (cancelled[0]) {
+                assertThat(output).as("round %d", round).contains("Refund needed: payment race-" + id + " ");
+            }
             assertThat(jdbc.queryForObject("select \"status\"::text from \"Payment\" where \"orderId\" = ?",
                     String.class, id)).isEqualTo("APPROVED");
         }
