@@ -1,6 +1,10 @@
 spring:
   application:
     name: coffee-vibes-backend
+  jackson:
+    deserialization:
+      # 1.5 in an integer field is a mistake, not a 1
+      accept-float-as-int: false
   datasource:
     url: ${DB_URL}
     username: ${DB_USER}
