@@ -15,6 +15,9 @@ import com.alfredontdev.coffeevibes.orders.entity.OrderItem;
 import com.alfredontdev.coffeevibes.orders.entity.OrderItemModifier;
 import com.alfredontdev.coffeevibes.orders.entity.OrderStatus;
 import com.alfredontdev.coffeevibes.orders.repository.OrderRepository;
+import com.alfredontdev.coffeevibes.payments.dto.PaymentResponse;
+import com.alfredontdev.coffeevibes.payments.entity.Payment;
+import com.alfredontdev.coffeevibes.payments.repository.PaymentRepository;
 import com.alfredontdev.coffeevibes.shared.error.AppException;
 import com.alfredontdev.coffeevibes.shared.error.BadRequestException;
 import com.alfredontdev.coffeevibes.shared.error.ForbiddenException;
@@ -47,14 +50,17 @@ public class OrderService {
     private final AddressRepository addresses;
     private final UserRepository users;
     private final OrderMapper mapper;
+    private final PaymentRepository payments;
 
     public OrderService(OrderRepository orders, ProductRepository products, AddressRepository addresses,
-                        UserRepository users, OrderMapper mapper) {
+                        UserRepository users, OrderMapper mapper,
+                        PaymentRepository payments) {
         this.orders = orders;
         this.products = products;
         this.addresses = addresses;
         this.users = users;
         this.mapper = mapper;
+        this.payments = payments;
     }
 
     @Transactional(readOnly = true)
@@ -64,7 +70,13 @@ public class OrderService {
                 : orders.findAllByOrderByCreatedAtDescIdDesc();
         Map<Integer, User> owners = users.findAllById(found.stream().map(Order::getUserId).distinct().toList())
                 .stream().collect(Collectors.toMap(User::getId, Function.identity()));
-        return found.stream().map(o -> mapper.detailed(o, owners.get(o.getUserId()))).toList();
+        Map<Integer, List<Payment>> attempts = payments
+                .findByOrderIdInOrderByCreatedAtAscIdAsc(found.stream().map(Order::getId).toList())
+                .stream().collect(Collectors.groupingBy(Payment::getOrderId));
+        return found.stream()
+                .map(o -> mapper.detailed(o, owners.get(o.getUserId()),
+                        PaymentResponse.current(attempts.getOrDefault(o.getId(), List.of()))))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -73,7 +85,8 @@ public class OrderService {
         if (isCustomer(user) && !order.getUserId().equals(user.id())) {
             throw new ForbiddenException("No tienes permiso para ver este pedido");
         }
-        return mapper.detailed(order, users.findById(order.getUserId()).orElseThrow());
+        return mapper.detailed(order, users.findById(order.getUserId()).orElseThrow(),
+                PaymentResponse.current(payments.findByOrderIdOrderByCreatedAtAscIdAsc(id)));
     }
 
     @Transactional

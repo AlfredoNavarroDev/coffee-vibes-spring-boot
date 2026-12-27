@@ -16,7 +16,7 @@ Esta es la tercera generación de Coffee Vibes. La versión mayor identifica la 
 
 ## Estado de la migración
 
-Versión actual del backend: `3.0.0-alpha.4`.
+Versión actual del backend: `3.0.0-beta.1`.
 
 | Etapa | Módulos | Estado |
 |-------|---------|--------|
@@ -25,9 +25,9 @@ Versión actual del backend: `3.0.0-alpha.4`.
 | 3 | `users` + `auth`: registro, login, Google, perfil, listado de usuarios | Completada |
 | 4 | `addresses`: direcciones de entrega y dirección por defecto | Completada |
 | 5 | `orders`: pedidos, reserva de stock y estados | Completada |
-| 6 | `payments` (Mercado Pago) | Pendiente |
+| 6 | `payments`: pagos con Mercado Pago, webhook y vencimiento de pedidos | Completada |
 
-El backend Spring todavía no expone pagos, así que el flujo de compra del frontend no funciona completo contra él. El backend Express original se conserva solo como referencia de contrato: ya no es compatible con la base de datos.
+La integración con Mercado Pago todavía no se ha probado contra Mercado Pago (ver `docs/pendientes.md`). El backend Express original se conserva solo como referencia de contrato: ya no es compatible con la base de datos.
 
 ## Stack
 
@@ -37,6 +37,7 @@ El backend Spring todavía no expone pagos, así que el flujo de compra del fron
 | Backend | Java 21 · Spring Boot 4 · Spring Data JPA/Hibernate · Maven |
 | Base de datos | PostgreSQL 15+ (Neon), esquema gestionado con Flyway |
 | Auth | Spring Security + JWT (jjwt) · login con Google |
+| Pagos | Mercado Pago (`sdk-java`) |
 | Documentación de API | springdoc-openapi (Swagger UI) |
 | Tests | JUnit 5 · Mockito · MockMvc · Testcontainers |
 | Deploy | Docker Compose (backend + frontend) |
@@ -53,6 +54,7 @@ El backend Spring todavía no expone pagos, así que el flujo de compra del fron
 │   │       ├── catalog/           # Productos y categorías
 │   │       ├── addresses/         # Direcciones de entrega
 │   │       ├── orders/            # Pedidos y sus estados
+│   │       ├── payments/          # Mercado Pago: cobros, webhook y vencimiento
 │   │       └── shared/            # Seguridad, errores, configuración, health
 │   ├── frontend/                  # Next.js
 │   └── legacy-backend-express/    # Backend original: solo referencia de contrato
@@ -80,6 +82,10 @@ Todas las rutas van bajo `/api`.
 | `GET /orders`, `/orders/{id}` | Autenticado: el cliente ve los suyos, `ADMIN` todos |
 | `POST /orders` | Autenticado |
 | `PATCH /orders/{id}/status` | `ADMIN` |
+| `POST /payments/create-preference` | Autenticado, dueño del pedido |
+| `GET /payments/{orderId}` | Autenticado, dueño del pedido |
+| `POST /payments/verify/{orderId}` | Autenticado, dueño del pedido |
+| `POST /payments/webhook` | Público, con firma de Mercado Pago |
 
 Crear un pedido reserva el stock, y solo cancelarlo lo devuelve. Los precios se calculan en el servidor y el envío a domicilio cuesta 5.00.
 
@@ -90,6 +96,8 @@ Crear un pedido reserva el stock, y solo cancelarlo lo devuelve. Los precios se 
 | `PREPARING` | `READY`, `DELIVERED` |
 | `READY` | `DELIVERED` |
 | `DELIVERED`, `CANCELLED` | ninguno |
+
+Cada cobro de Mercado Pago se procesa una sola vez, llegue por el webhook, por la verificación o por la tarea de vencimiento. Un rechazo no cambia el pedido y el stock sigue reservado. Los pedidos sin pagar se cancelan y devuelven su stock cuando pasan `ORDER_PAYMENT_TTL` más 15 minutos (la tarea corre cada 5 minutos), salvo que conste un cobro aprobado o en revisión, o que Mercado Pago no responda. Un cobro para un pedido cancelado o ya pagado se guarda y se registra en el log para reembolsarlo a mano, siempre que llegue el aviso del webhook (la verificación y el vencimiento solo consultan pedidos en `PENDING`). Los cobros creados más de 5 minutos antes que el pedido se ignoran: son de otro pedido que tuvo el mismo id.
 
 La autenticación usa el header `Authorization: Bearer <token>`. Los errores tienen este formato:
 
@@ -125,6 +133,8 @@ CORS_ORIGIN=http://localhost:3001 ./mvnw spring-boot:run
 
 El perfil `dev`, activo por defecto, ya apunta a la base de datos del paso anterior y trae un `JWT_SECRET` de desarrollo. `spring-boot:run` **no lee el archivo `.env`**: cualquier otra variable se pasa por el entorno.
 
+Para probar pagos, pasar además `MP_ACCESS_TOKEN` (credenciales de prueba) por el entorno.
+
 ### 3. Frontend (http://localhost:3001)
 
 ```bash
@@ -145,6 +155,14 @@ docker compose up --build
 ```
 
 El backend usa el perfil `prod` dentro del contenedor. Para el login con Google en el frontend, definir `NEXT_PUBLIC_GOOGLE_CLIENT_ID` en el entorno o en `app/.env` antes de construir.
+
+## Configurar el webhook de Mercado Pago
+
+1. En el panel de Mercado Pago, entrar en "Tus integraciones" y abrir "Webhooks".
+2. Elegir el evento "Pagos" y la URL `https://<backend>/api/payments/webhook`.
+3. Copiar la clave secreta que muestra el panel en `MP_WEBHOOK_SECRET`.
+
+En local no llega ningún aviso: el botón "Ya pagué, verificar" del detalle del pedido lo cubre.
 
 ## Conectar una base vacía de Neon
 
@@ -173,11 +191,13 @@ Requiere PostgreSQL 15 o superior.
 | `JWT_EXPIRES_IN` | Vigencia del token (por defecto `24h`) |
 | `GOOGLE_CLIENT_ID` | Verificación del `id_token` de Google |
 | `CORS_ORIGIN` | Orígenes permitidos, separados por comas |
+| `MP_ACCESS_TOKEN` | Token de la API de Mercado Pago. El backend arranca sin él, pero los pagos fallan |
+| `MP_WEBHOOK_SECRET` | Clave secreta del webhook. Sin ella el webhook responde 401 |
+| `ORDER_PAYMENT_TTL` | Tiempo para pagar un pedido (por defecto `60m`; un número sin unidad son minutos y debe ser positivo) |
+| `FRONTEND_URL` | URL del frontend, a la que vuelve Mercado Pago (por defecto `http://localhost:3001`) |
 | `PORT` | Puerto (por defecto `3000`) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Opcionales. Crean el primer administrador si no existe ninguno (contraseña de 8 caracteres o más); definir las dos o ninguna. `ADMIN_EMAIL` debe tener el formato que exige el login (dominio con punto) o el arranque falla. Si el email ya es de un cliente, no se crea nada y se registra un aviso |
 | `ADMIN_NAME` | Nombre de ese administrador (por defecto `Admin`) |
-
-Las variables de Mercado Pago (`MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`) y las URLs `FRONTEND_URL` y `BACKEND_URL` se usarán en la etapa de pagos.
 
 **Frontend** (`app/frontend/.env.local`, ver `.env.local.example`): `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`.
 

@@ -14,7 +14,7 @@ public class OpenApiConfig {
     @Bean
     OpenAPI coffeeVibesOpenApi() {
         return new OpenAPI()
-            .info(new Info().title("Coffee Vibes API").version("3.0.0-alpha.4"))
+            .info(new Info().title("Coffee Vibes API").version("3.0.0-beta.1"))
             .components(new Components().addSecuritySchemes("bearerAuth",
                 new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))
             .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));

@@ -89,6 +89,7 @@ class OrderE2ETest {
         jdbc.update("delete from \"OrderItemModifier\" where \"orderItemId\" in "
                 + "(select \"id\" from \"OrderItem\" where \"orderId\" in (" + mine + "))", ids);
         jdbc.update("delete from \"OrderItem\" where \"orderId\" in (" + mine + ")", ids);
+        jdbc.update("delete from \"Payment\" where \"orderId\" in (" + mine + ")", ids);
         jdbc.update("delete from \"Order\" where \"userId\" in (?, ?)", ids);
         jdbc.update("delete from \"Address\" where \"userId\" in (?, ?)", ids);
         for (Product p : new Product[] {latte, muffin}) {
@@ -364,5 +365,19 @@ class OrderE2ETest {
         changeStatus("ADMIN", 2147483647, "{\"status\":\"PAID\"}")
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.message").value("Pedido no encontrado"));
+    }
+
+    @Test
+    void ordersCarryTheirPayment() throws Exception {
+        int id = create(local(muffinLine(1)));
+        jdbc.update("insert into \"Payment\" (\"orderId\", \"mpPaymentId\", \"status\", \"amount\") "
+                + "values (?, 'mp-ord-1', 'APPROVED', 4.50)", id);
+
+        mvc.perform(as(owner, get("/orders/" + id)))
+                .andExpect(jsonPath("$.data.payment.status").value("APPROVED"))
+                .andExpect(jsonPath("$.data.payment.amount").value("4.50"))
+                .andExpect(jsonPath("$.data.payment.mpPaymentId").value("mp-ord-1"));
+        mvc.perform(as(owner, get("/orders")))
+                .andExpect(jsonPath("$.data[0].payment.status").value("APPROVED"));
     }
 }

@@ -2,7 +2,7 @@
 
 Registro vivo de lo que se difirió a propósito durante la migración. Se revisa al cerrar cada módulo (ver la norma en `CLAUDE.md`, sección "Pendientes"): cada ítem se valida contra el código actual, se marca como resuelto, sigue abierto o se descarta, y se agregan los nuevos que hayan surgido.
 
-**Última revisión:** 2026-12-26, tras cerrar `orders`.
+**Última revisión:** 2026-12-27, tras cerrar `payments`.
 
 ## Cómo mantener este archivo
 
@@ -13,17 +13,25 @@ Registro vivo de lo que se difirió a propósito durante la migración. Se revis
 
 ## Abiertos
 
-### Para la etapa `payments`
-Diferido porque el módulo `payments` todavía no existe en Spring.
+### Pagos
+Surgidos al implementar `payments`.
 
-- **Crítico:** procesar cada pago una sola vez, dentro de una transacción, aunque lleguen repetidos el verify y el webhook.
-- **Alta:** un pago rechazado no repone stock. El pedido sigue en `PENDING` con su reserva; solo la cancelación la devuelve.
-- **Alta:** aprobar un pago debe bloquear la fila del pedido (`OrderRepository.findForUpdateById`) y pasar a `PAID` solo desde `PENDING`, para no marcar como pagado un pedido cancelado. Decidir qué hacer con el cobro si el pedido ya no está en `PENDING`.
-- **Media:** vencimiento de pedidos `PENDING`. Hoy solo un `ADMIN` puede cancelarlos, y mientras tanto retienen stock. Además, hasta que exista `payments`, cada reintento del checkout crea otro pedido y reserva más stock. Se difirió porque vencer un pedido con un cobro en curso dejaría dinero cobrado por un pedido cancelado.
-- Registrar una fila por intento (`Payment` 1:N) y devolver un solo `payment`: el aprobado o, si no hay, el más reciente.
-- Un segundo cobro aprobado del mismo pedido se puede guardar; decidir cómo avisar y reembolsar.
+- **Un cliente puede abrir un segundo checkout mientras un cobro está en revisión.** El pedido sigue en `PENDING`, así que `create-preference` lo permite; si los dos cobros se aprueban, uno se reembolsa a mano. Se difirió porque el diseño no pide bloquearlo. Decidir antes de producción.
+- **El aviso "Refund needed" puede ser una falsa alarma** si un `ADMIN` marcó el pedido como `PAID` a mano (por ejemplo, por un cobro con importe distinto) y después llega la aprobación de ese mismo cobro: no hay nada que reembolsar. Se difirió porque el log no distingue cómo se pagó el pedido. Comprobar en el panel de Mercado Pago antes de reembolsar.
+- **La regla de fecha contra cobros antiguos tiene un margen de 5 minutos:** un cobro real se ignoraría si los relojes difieren más, y uno de un id reutilizado se aceptaría si se creó menos de 5 minutos antes que el pedido. Se asumió porque ninguno de los dos casos es probable. Comprobar la hora del servidor al desplegar.
+- **Un cobro aprobado con importe o moneda distintos deja el pedido en `PENDING`.** Se guarda el pago y se registra un `error` en el log una sola vez, cuando el cobro pasa a `APPROVED`; las pasadas siguientes de la tarea de vencimiento consultan el pedido pero no lo cancelan ni vuelven a avisar. Un `ADMIN` tiene que cancelarlo a mano, y un segundo pago exige un reembolso manual. Se asumió porque el importe sale de la preferencia propia, así que es casi imposible. Revisar antes de producción.
+- **`verify` responde `APPROVED` en ese mismo caso** aunque el pedido siga en `PENDING`. Se difirió por lo mismo. Tratar junto con el anterior.
+- **Huecos en los tests de `payments`:** ningún e2e prueba un `ADMIN` que no es el dueño, ni un usuario ajeno o un id no numérico en `verify`; y ningún test unitario comprueba que `OrderService.list` lea los pagos en una sola consulta. No son fallos conocidos. Tratar al volver a tocar `payments`.
+- **`MercadoPagoProperties.toString()` incluye `accessToken` y `webhookSecret`.** Hoy nada lo imprime. Ocultarlos antes de producción.
+- **Una excepción no comprobada del SDK de Mercado Pago no se convierte en `PaymentGatewayException`** y respondería 500 `INTERNAL_ERROR` en vez de `PAYMENT_ERROR` o `MP_ERROR`. No se ha observado. Revisar al probar en sandbox.
+- **La tarea de vencimiento no se puede desactivar en los tests.** No molesta hoy porque la primera pasada llega a los 5 minutos, pero una suite más larga que comparta contexto podría verse afectada. Tratar si aparece un test intermitente o al alargarse la suite.
 
 ### Para el cut-over a producción
+- **El adaptador de Mercado Pago y la firma del webhook nunca se han ejecutado contra Mercado Pago.** Probar con credenciales sandbox, incluido que los tipos `ticket` y `atm` se acepten en Perú. Los tests usan un gateway falso.
+- **Un segundo cobro aprobado solo se ve en el panel de Mercado Pago y, si llega el aviso del webhook (o se lee mientras el pedido sigue en `PENDING`), en el log.** La verificación y el vencimiento no consultan pedidos que ya salieron de `PENDING`. El reembolso es manual; no hay aviso por correo ni panel. Decidir antes de producción.
+- **Un reembolso o contracargo no cambia el pedido.** Solo se registra en el log. Además, un contracargo que se gana sigue como `REFUNDED`, porque el estado del pago solo avanza. Decidir antes de producción.
+- **Un pedido pensado para pagarse en el mostrador también se cancela al vencer.** El vencimiento no distingue la forma de pago. Decidir antes de producción.
+- **La tarea de vencimiento corre en todas las instancias.** Es seguro por el bloqueo de la fila, pero repite las consultas a Mercado Pago. Tratar si se despliega más de una instancia.
 - **`sslmode=require` contra Neon.** Nunca se ejercitó la conexión real; los tests usan Testcontainers sin SSL.
 - **Generar siempre un `JWT_SECRET` nuevo** (32 bytes como mínimo), sea cual sea la longitud del de Express. La base empieza vacía y los ids se reasignan: un token antiguo de Express firmado con el mismo secreto podría corresponder a una cuenta nueva, con el id y el rol que lleva el token. Se difirió porque el secreto se define al desplegar. Las sesiones existentes dejan de valer.
 - **Orígenes CORS por prefijo.** El match por prefijo (copiado de Express) acepta orígenes parecidos, por ejemplo `https://app.example.com.evil.io`. Decidir si se endurece a coincidencia exacta o se mantiene por paridad.
@@ -39,8 +47,8 @@ Diferido porque el módulo `payments` todavía no existe en Spring.
 ### Calidad y robustez
 - **El listado de usuarios (`GET /users`) no tiene paginación** (sección 4 de la auditoría). Se difirió porque paginar cambia el contrato que consume el frontend y con el volumen actual no se nota. Tratar antes de producción.
 - **El listado de pedidos (`GET /orders`) no tiene paginación.** Se difirió porque paginar cambia el contrato y el panel calcula totales y filtros con la lista completa. Tratar antes de producción, junto con el frontend.
-- **`POST /orders` no tiene `Idempotency-Key`:** un reintento o un doble clic crea otro pedido y reserva más stock. Se difirió porque el frontend tendría que enviar la cabecera. Tratar en `payments` o antes de producción.
-- **Un decimal en un campo entero se trunca en todos los módulos** (`"quantity": 1.5` crea una línea de 1; comprobado en `POST /orders`), porque es el comportamiento por defecto de Jackson; Express lo rechazaba. Cambiarlo afecta a todos los módulos. Tratar al endurecer la validación, antes de producción.
+- **`POST /orders` no tiene `Idempotency-Key`:** un reintento o un doble clic crea otro pedido y reserva más stock. El vencimiento de pedidos sin pagar ya libera el stock de los duplicados, pero solo pasado el plazo. Se difirió porque el frontend tendría que enviar la cabecera. Revisar antes de producción.
+- **Un decimal en un campo entero se trunca en todos los módulos** (`"quantity": 1.5` crea una línea de 1; comprobado en `POST /orders`; el `orderId` de `create-preference` sí lo rechaza), porque es el comportamiento por defecto de Jackson; Express lo rechazaba. Cambiarlo afecta a todos los módulos. Tratar al endurecer la validación, antes de producción.
 - **No hay límite de líneas por pedido** (ni de modificadores enviados), así que una petición puede hacer trabajar al servidor más de lo razonable. Se difirió porque el contrato no fija un máximo. Además, `subtotal` y `totalPrice` son `DECIMAL(10,2)`: un importe superior a 99.999.999,99 con stock suficiente revierte limpiamente, pero responde un 409 genérico. Tratar antes de producción.
 - **Un `addressId` que no es un entero responde el 400 `BAD_REQUEST` general,** no "Direccion invalida" como indica la tabla del diseño de `orders`. Se decidió así para que se comporte como los demás módulos; si se quisiera el mensaje propio, habría que cambiar el DTO o el manejador de errores. Revisar al probar el frontend.
 - **Huecos en los tests de `orders`:** el test de repository no comprueba que `takeStock` actualice `updatedAt`; en el cambio de estado solo se comprueba que `updatedAt` no venga vacío; los rechazos al crear un pedido se verifican por mensaje, casi nunca por status y `code`; la tabla unitaria de transiciones no incluye `PAID` a `READY` ni `PREPARING` a `DELIVERED`; y ningún test cubre la edición o el borrado de la dirección a la vez que se crea el pedido (el código usa `UserRepository.lockById`). Son mejoras de precisión, no fallos conocidos. Tratar al volver a tocar `orders`.
@@ -65,11 +73,24 @@ Diferido porque el módulo `payments` todavía no existe en Spring.
 - **Cambios de contrato del esquema propio:** emails sin distinguir mayúsculas, 400 para `productType` desconocido, `basePrice` negativo y nombres de categoría sin letras ni números, y los modificadores inactivos ya no aparecen en las respuestas de productos. La tabla está en `superpowers/specs/2026-12-26-db-schema-flyway-design.md`, sección "Contrato de la API".
 - **Pedidos:** reglas de transición y mensajes nuevos (Express solo impedía retroceder), estado `CANCELLED`, tamaño obligatorio en productos con `hasSizes`, un modificador repetido en la línea se rechaza y `address.isDefault` es siempre `false` dentro de un pedido.
 - **Direcciones:** calle o ciudad solo con espacios responde 400, `userId` e `id` en el cuerpo se ignoran y `"reference": null` en `PUT` no cambia nada (Express respondía 400). Express también respondía 400 a `"reference": null` o `"isDefault": null` en `POST` y a `"isDefault": null` en `PUT`; Spring los acepta.
+- **Pagos, webhook:** exige firma (401 sin ella), lee `type` y `data.id` de la query y responde 502 o 500 si falla, para que Mercado Pago reintente. Express no comprobaba nada y respondía 200 siempre.
+- **Pagos, verificación:** un pedido que ya no está en `PENDING` responde `APPROVED` o su estado (Express devolvía `PAID` para uno pagado); se procesan todos los cobros, no solo el último; `cancelled` es `REJECTED` y `charged_back` es `REFUNDED` (Express los dejaba en `PENDING`).
+- **Pagos, efectos sobre el pedido:** un rechazo no repone stock, y solo un cobro aprobado por el total en `PEN` de un pedido en `PENDING` lo pasa a `PAID`. Express reponía stock con cada rechazo y marcaba `PAID` cualquier pedido con un cobro aprobado.
+- **Pagos, preferencia:** vence con el pedido, excluye `ticket` y `atm`, no envía `notification_url` y un pedido vencido responde 400. Los errores `PAYMENT_ERROR` y `MP_ERROR` ya no devuelven el mensaje de Mercado Pago.
+- **Pagos, datos:** hay una fila por intento (`payment` es la aprobada o la más reciente), los pedidos sin pagar se cancelan solos y los cobros anteriores al pedido se ignoran.
 
 ## Resueltos
 
 | Ítem | Fecha | Cierre |
 |---|---|---|
+| Un cobro antiguo de Mercado Pago con el mismo `external_reference` (ids que vuelven a empezar en 1) podía pagar un pedido nuevo; los cobros anteriores al pedido se ignoran | 2026-12-27 | `7d60e88` |
+| El test del gateway comprueba el mapeo de importe, moneda y fecha de un cobro | 2026-12-27 | `7d60e88` |
+| Cada cobro se procesa una sola vez dentro de una transacción, aunque se repitan `verify` y el webhook | 2026-12-27 | `eddea2b`, `821b82f`, `1da2216` |
+| Un pago rechazado no repone stock: el pedido sigue en `PENDING` con su reserva | 2026-12-26 | `eddea2b` |
+| La aprobación bloquea el pedido y lo pasa a `PAID` solo desde `PENDING`; el cobro de un pedido que ya no lo está se guarda y se registra para reembolso manual | 2026-12-26 | `eddea2b` |
+| Vencimiento de pedidos `PENDING` sin pagar | 2026-12-27 | `37992cc`, `0218310` |
+| Una fila por intento (`Payment` 1:N) y un solo `payment` en la respuesta: el aprobado o, si no hay, el más reciente | 2026-12-26 | `3328d3c` |
+| Un segundo cobro aprobado del mismo pedido: se guarda y se registra en el log; el reembolso es manual | 2026-12-26 | `eddea2b` |
 | Al crear un pedido, `addressId` debe ser del usuario y se responde con el error de contrato | 2026-12-26 | `c160018` |
 | Stock comprobado y descontado en una sola sentencia dentro de la transacción, sumando las líneas del mismo producto | 2026-12-26 | `83bbc69`, `c160018` |
 | El stock se reserva al crear el pedido y se libera solo al cancelarlo | 2026-12-26 | `c160018`, `b2d84f2` |

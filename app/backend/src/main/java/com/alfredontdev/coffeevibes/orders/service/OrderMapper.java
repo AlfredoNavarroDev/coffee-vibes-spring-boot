@@ -7,6 +7,7 @@ import com.alfredontdev.coffeevibes.catalog.mapper.ProductMapper;
 import com.alfredontdev.coffeevibes.orders.dto.OrderResponse;
 import com.alfredontdev.coffeevibes.orders.entity.DeliveryType;
 import com.alfredontdev.coffeevibes.orders.entity.Order;
+import com.alfredontdev.coffeevibes.payments.dto.PaymentResponse;
 import com.alfredontdev.coffeevibes.users.entity.User;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -32,17 +33,17 @@ public class OrderMapper {
         return build(o, null, null, items(o), Optional.empty());
     }
 
-    public OrderResponse detailed(Order o, User user) {
+    public OrderResponse detailed(Order o, User user, Optional<PaymentResponse> payment) {
         AddressResponse address = o.getDeliveryType() == DeliveryType.DELIVERY
                 ? new AddressResponse(o.getAddressId(), o.getUserId(), o.getDeliveryStreet(),
                         o.getDeliveryCity(), o.getDeliveryReference(), false)
                 : null;
         return build(o, new OrderResponse.UserSummary(user.getId(), user.getName(), user.getEmail()),
-                Optional.ofNullable(address), items(o), Optional.empty());
+                Optional.ofNullable(address), items(o), payment);
     }
 
     private OrderResponse build(Order o, OrderResponse.UserSummary user, Optional<AddressResponse> address,
-                                List<OrderResponse.Item> items, Optional<Object> payment) {
+                                List<OrderResponse.Item> items, Optional<PaymentResponse> payment) {
         return new OrderResponse(o.getId(), o.getUserId(), user, o.getAddressId(), address,
                 o.getDeliveryType(), o.getStatus(), money(o.getSubtotal()), money(o.getDeliveryFee()),
                 money(o.getTotal()), o.getNotes(), o.getCreatedAt(), o.getUpdatedAt(), items, payment);

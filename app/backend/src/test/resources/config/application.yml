@@ -4,6 +4,10 @@ spring:
     locations: classpath:db/migration
 # Empty on purpose: shell variables must not create an administrator during tests.
 app:
+  # Empty token on purpose: a shell variable must not reach Mercado Pago from a test.
+  mp:
+    access-token: ""
+    webhook-secret: test-webhook-secret
   admin:
     email: ""
     password: ""

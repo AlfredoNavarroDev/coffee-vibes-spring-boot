@@ -33,6 +33,9 @@ springdoc:
     path: /api-docs
 
 app:
+  payments:
+    order-ttl: ${ORDER_PAYMENT_TTL:60m}
+    frontend-url: ${FRONTEND_URL:http://localhost:3001}
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
@@ -40,6 +43,10 @@ app:
   jwt:
     secret: ${JWT_SECRET:}
     expires-in: ${JWT_EXPIRES_IN:24h}
+  mp:
+    access-token: ${MP_ACCESS_TOKEN:}
+    webhook-secret: ${MP_WEBHOOK_SECRET:}
+    sandbox: false
   google:
     client-id: ${GOOGLE_CLIENT_ID:}
   cors-origins: ${CORS_ORIGIN:http://localhost:3000}

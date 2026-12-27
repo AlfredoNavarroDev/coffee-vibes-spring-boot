@@ -21,7 +21,7 @@ docs/superpowers/{specs,plans}/
 
 ## Stack
 
-Java 21 · Spring Boot 4.2.1 · Maven (`./mvnw`) · Spring Data JPA/Hibernate · Flyway · Spring Security + JWT (jjwt 0.12.x) · Validation · Lombok · springdoc-openapi · JUnit 5 + Mockito + MockMvc · Testcontainers (PostgreSQL). Más adelante: `google-api-client` (login Google), `com.mercadopago:sdk-java` (pagos).
+Java 21 · Spring Boot 4.2.1 · Maven (`./mvnw`) · Spring Data JPA/Hibernate · Flyway · Spring Security + JWT (jjwt 0.12.x) · Validation · Lombok · springdoc-openapi · JUnit 5 + Mockito + MockMvc · Testcontainers (PostgreSQL) · `com.mercadopago:sdk-java` (pagos). Más adelante: `google-api-client` (login Google).
 
 Package base: `com.alfredontdev.coffeevibes`. Package-by-feature, espejo de `modules/` de Express:
 `catalog/ users/ auth/ addresses/ orders/ payments/ shared/`. Cada módulo: `controller`, `service`, `repository`, `entity`, `dto`.
@@ -41,7 +41,7 @@ Package base: `com.alfredontdev.coffeevibes`. Package-by-feature, espejo de `mod
 
 Postgres en Neon, sobre una base **nueva y vacía**. El esquema es de Spring y se gestiona con **Flyway**: `app/backend/src/main/resources/db/migration` (esquema) y `db/seed` (catálogo de ejemplo; la aplicación carga las dos, también en producción). `ddl-auto=validate`. Una migración aplicada no se edita: se agrega otra. Requiere PostgreSQL 15 o superior (`ON DELETE SET NULL (columna)`). Para migrar contra Neon usar la conexión directa (host sin `-pooler`). Diseño: `docs/superpowers/specs/2026-12-26-db-schema-flyway-design.md`.
 
-`DATABASE_URL` de Express no sirve en JDBC: se separa en `DB_URL` (`jdbc:postgresql://host:5432/db?sslmode=require`), `DB_USER`, `DB_PASSWORD`. Otras env vars: `JWT_SECRET` (≥32 bytes), `JWT_EXPIRES_IN`, `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `GOOGLE_CLIENT_ID`, `CORS_ORIGIN`, `FRONTEND_URL`, `BACKEND_URL` y, para crear el primer administrador, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (mínimo 8 caracteres) y `ADMIN_NAME` (opcional). Nunca commitear `.env` ni credenciales.
+`DATABASE_URL` de Express no sirve en JDBC: se separa en `DB_URL` (`jdbc:postgresql://host:5432/db?sslmode=require`), `DB_USER`, `DB_PASSWORD`. Otras env vars: `JWT_SECRET` (≥32 bytes), `JWT_EXPIRES_IN`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `GOOGLE_CLIENT_ID`, `CORS_ORIGIN`, `FRONTEND_URL`, `ORDER_PAYMENT_TTL` y, para crear el primer administrador, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (mínimo 8 caracteres) y `ADMIN_NAME` (opcional). Nunca commitear `.env` ni credenciales.
 
 ## Orden de migración (cada etapa testeada antes de la siguiente)
 
@@ -50,7 +50,7 @@ Postgres en Neon, sobre una base **nueva y vacía**. El esquema es de Spring y s
 3. **users + auth** — Plan 3 (`2026-12-26-plan-3-users-auth.md`): registro, login, login con Google, perfil y listado de usuarios. **Listo** (PR #3, mergeado).
 4. **addresses** — Plan 5 (`2026-12-26-plan-5-addresses.md`): direcciones de entrega. **Listo.**
 5. **orders** — Plan 6 (`2026-12-26-plan-6-orders.md`): pedidos, stock y estados. **Listo.**
-6. payments. Tendrá su propio plan, escrito ahora que la etapa anterior está lista.
+6. **payments** — Plan 7 (`2026-12-26-plan-7-payments.md`): preferencias de Mercado Pago, verificación, webhook firmado y vencimiento de pedidos. **Listo.**
 
 Fuera de alcance por ahora: despliegue a producción.
 

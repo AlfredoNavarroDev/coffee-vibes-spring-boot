@@ -1,7 +1,9 @@
 package com.alfredontdev.coffeevibes.orders.repository;
 
 import com.alfredontdev.coffeevibes.orders.entity.Order;
+import com.alfredontdev.coffeevibes.orders.entity.OrderStatus;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -19,4 +21,7 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Order o where o.id = :id")
     Optional<Order> findForUpdateById(@Param("id") Integer id);
+
+    @Query("select o.id from Order o where o.status = :status and o.createdAt < :cutoff order by o.id")
+    List<Integer> findIdsByStatusCreatedBefore(@Param("status") OrderStatus status, @Param("cutoff") Instant cutoff);
 }
