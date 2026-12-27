@@ -32,7 +32,7 @@ Package base: `com.alfredontdev.coffeevibes`. Package-by-feature, espejo de `mod
 - `GET /api/health` → `{"success":true,"message":"Coffee Vibes API running"}`. Controller propio, **no** Actuator (el healthcheck del compose depende de esto).
 - Errores: `{"success":false,"error":{"code","message","details?"}}`. Validación: 400 `VALIDATION_ERROR` / "Datos inválidos" con `details:[{field,message}]`. 401 `UNAUTHORIZED`, 403 `FORBIDDEN`, 500 `INTERNAL_ERROR`. Los mensajes en español se copian literal del Express.
 - JWT propio HS256, claims `{id, email, role}` (`CUSTOMER`/`ADMIN`), header `Authorization: Bearer`. Login Google = verificación server-side del `id_token` enviado por el frontend (no OAuth redirect).
-- CORS: orígenes desde `CORS_ORIGIN` (coma-separados), match por prefijo, `credentials: true`.
+- CORS: orígenes desde `CORS_ORIGIN` (coma-separados), coincidencia exacta, `credentials: true`.
 - Montos como `BigDecimal` `@Column(precision=10, scale=2)`.
 - Ante duda del contrato de un endpoint, leer el código en `app/legacy-backend-express/src/modules/<modulo>/` y el `prisma/schema.prisma`.
 - Express ya no es compatible con la base de datos: queda solo como referencia de contrato.
@@ -79,7 +79,7 @@ SemVer: PATCH = corrección de bug; MINOR = funcionalidad compatible; MAJOR = ca
 
 Backend durante la migración (la `3.0.0` es la tercera generación: `irds` fue la 1.x y el Express la 2.x, aunque su `package.json` diga `1.0.0`): `3.0.0-alpha.1` catalog, `alpha.2` users + auth, `alpha.2.1` esquema con Flyway, `alpha.3` addresses, `alpha.4` orders, `3.0.0-beta.1` payments, `3.0.0` cuando todo esté probado con el frontend. Correcciones dentro de una etapa ya cerrada suben un sufijo (`3.0.0-alpha.1.1`).
 
-El frontend se versiona aparte (hoy `0.1.0`) y solo sube si se modifica.
+El frontend se versiona aparte (hoy `0.1.1`) y solo sube si se modifica.
 
 ## README
 
