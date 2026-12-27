@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.alfredontdev.coffeevibes.shared.support.PostgresTestContainerConfig;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -82,13 +84,22 @@ class SecurityE2ETest {
     }
 
     @Test
-    void corsAllowsConfiguredOriginPrefixWithCredentials() throws Exception {
+    void corsAllowsConfiguredOriginWithCredentials() throws Exception {
         mvc.perform(options("/secure-probe")
                 .header("Origin", "http://localhost:3000")
                 .header("Access-Control-Request-Method", "GET"))
             .andExpect(status().isOk())
             .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"))
             .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://localhost:3000.evil.com", "http://localhost:30001"})
+    void corsRejectsOriginsThatOnlyStartLikeAConfiguredOne(String origin) throws Exception {
+        mvc.perform(options("/secure-probe")
+                .header("Origin", origin)
+                .header("Access-Control-Request-Method", "GET"))
+            .andExpect(status().isForbidden());
     }
 
     @Test

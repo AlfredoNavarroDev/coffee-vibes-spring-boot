@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-12-26
 **Estado:** Aprobado e implementado
-**Versión:** `3.0.0-beta.1`
+**Versión:** `3.0.0-beta.1`, actualizado en `3.0.0-beta.1.1` (cobro en revisión y vencimiento)
 
 ## Propósito
 
@@ -29,6 +29,7 @@ Como en Express, un `ADMIN` que no es el dueño recibe 403.
 | Pagar un pedido ajeno | 403 `FORBIDDEN` | "No tienes permiso para pagar este pedido" |
 | Ver o verificar un pago ajeno | 403 `FORBIDDEN` | "No tienes permiso para ver este pago" |
 | Pedido que no está en `PENDING` | 400 `INVALID_STATUS` | "El pedido no esta pendiente de pago" |
+| Crear la preferencia con un cobro en revisión guardado | 400 `INVALID_STATUS` | "Tu pago está en revisión" |
 | Pedido `PENDING` que ya venció | 400 `INVALID_STATUS` | "El pedido venció, vuelve a crearlo" |
 | Fallo de Mercado Pago al crear la preferencia | 500 `PAYMENT_ERROR` | "Error al crear la preferencia de pago" |
 | Sin pago registrado | 404 `NOT_FOUND` | "Pago no encontrado" |
@@ -46,7 +47,7 @@ Los endpoints de `orders` devuelven el mismo objeto en `payment`, o `null`, salv
 
 ## Preferencia
 
-1. Comprobar dueño, estado `PENDING` y vencimiento.
+1. Comprobar dueño, estado `PENDING`, que no haya un cobro en revisión (fila `PENDING` con `mpPaymentId`) y vencimiento.
 2. Llamar a Mercado Pago, fuera de la transacción:
    - una línea por línea del pedido, con el título `producto` o `producto - tamaño` (nombres copiados en el pedido), `unit_price` = `totalPrice / quantity` y moneda `PEN`;
    - una línea "Costo de envio" si `deliveryFee` > 0;
@@ -55,7 +56,7 @@ Los endpoints de `orders` devuelven el mismo objeto en `payment`, o `null`, salv
    - expiración en `createdAt + ORDER_PAYMENT_TTL`;
    - tipos de pago excluidos `ticket` y `atm`;
    - sin `notification_url`.
-3. En una transacción, bloquear el pedido, comprobar que siga en `PENDING` y guardar la fila: se reutiliza la fila abierta (sin `mpPaymentId`) si existe; si no, se inserta.
+3. En una transacción, bloquear el pedido, comprobar que siga en `PENDING` y sin cobro en revisión, y guardar la fila: se reutiliza la fila abierta (sin `mpPaymentId`) si existe; si no, se inserta.
 
 `initPoint` es el de sandbox en desarrollo y el real en producción, como en Express.
 
@@ -132,7 +133,9 @@ Se leen `type` y `data.id` de la query. Express leía `data.id` como clave del c
 
 Antes de cancelar, la tarea vuelve a leer las filas de pago guardadas y deja el pedido si alguna está en `APPROVED`, o en `PENDING` con id de cobro de Mercado Pago: la búsqueda de Mercado Pago puede ir por detrás de un cobro que el webhook o la verificación ya guardaron. Esto prevalece sobre la tabla. Un pedido así retiene stock hasta que un administrador lo cancele.
 
-La cancelación usa la misma transacción que la del administrador: bloquea el pedido, comprueba que siga en `PENDING` y repone el stock. Un fallo en un pedido no detiene los demás.
+La tarea solo cancela pedidos en `PENDING`, con `OrderService.expire`: bloquea el pedido, comprueba que siga en `PENDING` y sin cobro aprobado ni en revisión guardado, y repone el stock. No usa el cambio de estado del administrador, que también puede cancelar un pedido `PAID`. Un fallo en un pedido no detiene los demás.
+
+El bloqueo del cobro en revisión no impide todos los cobros dobles: un checkout abierto antes sigue pudiendo pagarse.
 
 La carrera entre un cobro que llega y la cancelación queda cubierta por el bloqueo y por la regla de cobro sobre un pedido cancelado.
 

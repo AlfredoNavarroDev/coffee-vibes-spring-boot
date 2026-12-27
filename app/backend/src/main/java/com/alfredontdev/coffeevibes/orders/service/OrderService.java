@@ -17,6 +17,7 @@ import com.alfredontdev.coffeevibes.orders.entity.OrderStatus;
 import com.alfredontdev.coffeevibes.orders.repository.OrderRepository;
 import com.alfredontdev.coffeevibes.payments.dto.PaymentResponse;
 import com.alfredontdev.coffeevibes.payments.entity.Payment;
+import com.alfredontdev.coffeevibes.payments.entity.PaymentStatus;
 import com.alfredontdev.coffeevibes.payments.repository.PaymentRepository;
 import com.alfredontdev.coffeevibes.shared.error.AppException;
 import com.alfredontdev.coffeevibes.shared.error.BadRequestException;
@@ -36,6 +37,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrderService {
 
+    private static final Logger log = LoggerFactory.getLogger(OrderService.class);
     static final BigDecimal DELIVERY_FEE = new BigDecimal("5.00");
 
     private final OrderRepository orders;
@@ -119,12 +123,45 @@ public class OrderService {
     public OrderResponse updateStatus(Integer id, OrderStatus next) {
         Order order = orders.findForUpdateById(id).orElseThrow(OrderService::notFound);
         checkTransition(order.getStatus(), next);
+        apply(order, next);
+        // money may already be charged (PAID, or PENDING with a wrong amount): nothing else would say so
+        if (next == OrderStatus.CANCELLED) {
+            warnIfRefundNeeded(id);
+        }
+        orders.flush(); // fire @PreUpdate so the response carries the fresh updatedAt
+        return mapper.flat(order);
+    }
+
+    /** For the expiry job: an order paid meanwhile must not be cancelled, although an administrator may do it. */
+    @Transactional
+    public void expire(Integer id) {
+        Order order = orders.findForUpdateById(id).orElseThrow(OrderService::notFound);
+        if (order.getStatus() != OrderStatus.PENDING) {
+            throw new BadRequestException("El pedido ya no está pendiente");
+        }
+        // again under the lock: a charge may have been stored since the job looked
+        if (payments.findByOrderIdOrderByCreatedAtAscIdAsc(id).stream().anyMatch(Payment::holdsMoney)) {
+            throw new BadRequestException("El pedido tiene un pago aprobado o en revisión");
+        }
+        apply(order, OrderStatus.CANCELLED);
+    }
+
+    private void warnIfRefundNeeded(Integer orderId) {
+        List<String> charges = payments.findByOrderIdOrderByCreatedAtAscIdAsc(orderId).stream()
+                .filter(p -> p.getStatus() == PaymentStatus.APPROVED)
+                .map(Payment::getMpPaymentId)
+                .toList();
+        if (!charges.isEmpty()) {
+            log.warn("Refund needed: order {} was cancelled with an approved charge (mpPaymentId: {})",
+                    orderId, charges);
+        }
+    }
+
+    private void apply(Order order, OrderStatus next) {
         order.setStatus(next);
         if (next == OrderStatus.CANCELLED) {
             returnStock(order);
         }
-        orders.flush(); // fire @PreUpdate so the response carries the fresh updatedAt
-        return mapper.flat(order);
     }
 
     static NotFoundException notFound() {
@@ -159,8 +196,8 @@ public class OrderService {
         if (current == OrderStatus.CANCELLED) {
             error = "El pedido está cancelado";
         } else if (next == OrderStatus.CANCELLED) {
-            if (current != OrderStatus.PENDING) {
-                error = "Solo se puede cancelar un pedido pendiente";
+            if (current != OrderStatus.PENDING && current != OrderStatus.PAID) {
+                error = "Solo se puede cancelar un pedido pendiente o pagado";
             }
         } else if (next.ordinal() <= current.ordinal()) {
             error = "No se puede retroceder a un estado anterior";

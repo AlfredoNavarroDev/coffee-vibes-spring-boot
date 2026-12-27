@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.alfredontdev.coffeevibes.addresses.entity.Address;
 import com.alfredontdev.coffeevibes.addresses.repository.AddressRepository;
@@ -25,6 +26,8 @@ import com.alfredontdev.coffeevibes.orders.entity.OrderStatus;
 import com.alfredontdev.coffeevibes.orders.repository.OrderRepository;
 import com.alfredontdev.coffeevibes.orders.service.OrderMapper;
 import com.alfredontdev.coffeevibes.orders.service.OrderService;
+import com.alfredontdev.coffeevibes.payments.entity.Payment;
+import com.alfredontdev.coffeevibes.payments.entity.PaymentStatus;
 import com.alfredontdev.coffeevibes.payments.repository.PaymentRepository;
 import com.alfredontdev.coffeevibes.shared.error.AppException;
 import com.alfredontdev.coffeevibes.shared.error.BadRequestException;
@@ -42,8 +45,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class OrderServiceTest {
 
     private static final int USER = 7;
@@ -240,7 +245,7 @@ class OrderServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"PENDING,PAID", "PENDING,CANCELLED", "PAID,PREPARING", "PAID,DELIVERED", "PREPARING,READY",
+    @CsvSource({"PENDING,PAID", "PENDING,CANCELLED", "PAID,CANCELLED", "PAID,PREPARING", "PAID,DELIVERED", "PREPARING,READY",
             "READY,DELIVERED"})
     void allowsForwardTransitions(OrderStatus from, OrderStatus to) {
         Order order = stored(from);
@@ -257,8 +262,9 @@ class OrderServiceTest {
             "READY,PREPARING,No se puede retroceder a un estado anterior",
             "PENDING,PREPARING,El pedido debe estar pagado antes de avanzar",
             "PENDING,DELIVERED,El pedido debe estar pagado antes de avanzar",
-            "PAID,CANCELLED,Solo se puede cancelar un pedido pendiente",
-            "DELIVERED,CANCELLED,Solo se puede cancelar un pedido pendiente",
+            "PREPARING,CANCELLED,Solo se puede cancelar un pedido pendiente o pagado",
+            "READY,CANCELLED,Solo se puede cancelar un pedido pendiente o pagado",
+            "DELIVERED,CANCELLED,Solo se puede cancelar un pedido pendiente o pagado",
             "CANCELLED,PAID,El pedido está cancelado",
             "CANCELLED,CANCELLED,El pedido está cancelado"})
     void rejectsOtherTransitions(OrderStatus from, OrderStatus to, String message) {
@@ -269,6 +275,66 @@ class OrderServiceTest {
                 .hasMessage(message);
         assertThat(order.getStatus()).isEqualTo(from);
         verify(products, never()).returnStock(anyInt(), anyInt(), any());
+    }
+
+    @Test
+    void expireNeverCancelsAPaidOrder() {
+        Order order = stored(OrderStatus.PAID);
+
+        assertThatThrownBy(() -> service.expire(1)).isInstanceOf(BadRequestException.class)
+                .hasMessage("El pedido ya no está pendiente");
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+        verify(products, never()).returnStock(anyInt(), anyInt(), any());
+    }
+
+    private void paymentRow(PaymentStatus status, String mpPaymentId) {
+        Payment row = new Payment(1, BigDecimal.TEN);
+        row.setStatus(status);
+        row.setMpPaymentId(mpPaymentId);
+        when(payments.findByOrderIdOrderByCreatedAtAscIdAsc(1)).thenReturn(List.of(row));
+    }
+
+    /** The charge may arrive between the expiry job's check and the lock. */
+    @ParameterizedTest
+    @CsvSource({"APPROVED", "PENDING"})
+    void expireNeverCancelsAnOrderWithMoneyOnIt(PaymentStatus status) {
+        Order order = stored(OrderStatus.PENDING);
+        paymentRow(status, "55");
+
+        assertThatThrownBy(() -> service.expire(1)).isInstanceOf(BadRequestException.class)
+                .hasMessage("El pedido tiene un pago aprobado o en revisión");
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
+        verify(products, never()).returnStock(anyInt(), anyInt(), any());
+    }
+
+    /** A charge with the wrong amount is APPROVED but leaves the order PENDING. */
+    @ParameterizedTest
+    @CsvSource({"PENDING,APPROVED,true", "PAID,APPROVED,true", "PENDING,REJECTED,false", "PAID,REJECTED,false"})
+    void cancellingAnOrderWarnsAboutTheRefundOnlyIfMoneyWasCharged(OrderStatus from, PaymentStatus status,
+                                                                   boolean warns, CapturedOutput output) {
+        stored(from);
+        paymentRow(status, "55");
+
+        service.updateStatus(1, OrderStatus.CANCELLED);
+
+        assertThat(output.toString()
+                .contains("Refund needed: order 1 was cancelled with an approved charge (mpPaymentId: [55])"))
+                .isEqualTo(warns);
+    }
+
+    @Test
+    void expireCancelsAPendingOrderAndReturnsTheStock() {
+        Order order = stored(OrderStatus.PENDING);
+        paymentRow(PaymentStatus.PENDING, null); // only a preference
+        OrderItem item = new OrderItem();
+        item.setProduct(latte);
+        item.setQuantity(2);
+        order.addItem(item);
+
+        service.expire(1);
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        verify(products).returnStock(eq(1), eq(2), any());
     }
 
     @Test

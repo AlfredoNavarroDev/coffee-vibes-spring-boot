@@ -54,6 +54,7 @@ public class PaymentRecorder {
             throw new ForbiddenException("No tienes permiso para pagar este pedido");
         }
         requirePending(order);
+        requireNoChargeInReview(orderId);
         Instant expiresAt = order.getCreatedAt().plus(properties.orderTtl());
         if (!expiresAt.isAfter(Instant.now())) {
             throw invalidStatus("El pedido venció, vuelve a crearlo");
@@ -77,6 +78,7 @@ public class PaymentRecorder {
         Order order = orders.findForUpdateById(orderId)
                 .orElseThrow(() -> new NotFoundException("Pedido no encontrado"));
         requirePending(order); // it may have been cancelled while the provider was answering
+        requireNoChargeInReview(orderId);
         Payment row = openRow(orderId).orElseGet(() -> new Payment(orderId, order.getTotal()));
         row.setMpPreferenceId(preferenceId);
         row.setAmount(order.getTotal());
@@ -146,6 +148,15 @@ public class PaymentRecorder {
         return payments.findByOrderIdOrderByCreatedAtAscIdAsc(orderId).stream()
                 .filter(p -> p.getMpPaymentId() == null)
                 .findFirst();
+    }
+
+    /** A second checkout while the first charge is still undecided can end up charging twice. */
+    private void requireNoChargeInReview(Integer orderId) {
+        boolean inReview = payments.findByOrderIdOrderByCreatedAtAscIdAsc(orderId).stream()
+                .anyMatch(Payment::inReview);
+        if (inReview) {
+            throw invalidStatus("Tu pago está en revisión");
+        }
     }
 
     private static void requirePending(Order order) {

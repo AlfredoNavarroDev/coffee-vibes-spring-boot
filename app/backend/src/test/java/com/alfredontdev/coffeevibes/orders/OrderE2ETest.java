@@ -23,6 +23,7 @@ import com.alfredontdev.coffeevibes.shared.support.PostgresTestContainerConfig;
 import com.alfredontdev.coffeevibes.users.entity.User;
 import com.alfredontdev.coffeevibes.users.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
+import java.util.Collections;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -221,6 +222,47 @@ class OrderE2ETest {
                 .andExpect(jsonPath("$.error.details[0].message").value("Producto invalido"));
     }
 
+    private void assertRejected(String body, String code, String message) throws Exception {
+        ResultActions result = send(body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value(code));
+        if (message != null) {
+            result.andExpect(jsonPath("$.error.details[0].message").value(message));
+        }
+        assertThat(jdbc.queryForObject("select count(*) from \"Order\" where \"userId\" = ?",
+                Integer.class, owner.getId())).isZero();
+    }
+
+    private static String[] repeat(String line, int times) {
+        return Collections.nCopies(times, line).toArray(String[]::new);
+    }
+
+    @Test
+    void decimalsInIntegerFieldsAre400() throws Exception {
+        assertRejected(local("{\"productId\":" + muffin.getId() + ",\"quantity\":1.5}"), "BAD_REQUEST", null);
+        assertRejected(local("{\"productId\":1.5,\"quantity\":1}"), "BAD_REQUEST", null);
+    }
+
+    @Test
+    void oversizedOrdersAre400() throws Exception {
+        assertRejected(local(repeat(muffinLine(1), 21)),
+                "VALIDATION_ERROR", "Máximo 20 productos por pedido");
+        String modifiers = String.join(",", repeat("{\"modifierId\":" + modifierId + "}", 21));
+        assertRejected(local("{\"productId\":" + latte.getId() + ",\"productSizeId\":" + sizeId
+                        + ",\"quantity\":1,\"modifiers\":[" + modifiers + "]}"),
+                "VALIDATION_ERROR", "Máximo 20 modificadores por producto");
+        assertRejected(local(muffinLine(101)), "VALIDATION_ERROR", "Cantidad máxima 100");
+    }
+
+    @Test
+    void twentyLinesAreAccepted() throws Exception {
+        jdbc.update("update \"Product\" set \"stock\" = 20 where \"id\" = ?", muffin.getId());
+
+        send(local(repeat(muffinLine(1), 20))).andExpect(status().isCreated());
+
+        assertThat(stockOf(muffin)).isZero();
+    }
+
     @Test
     void someoneElsesAddressIs403AndKeepsStock() throws Exception {
         send(delivery(strangerAddressId, muffinLine(1)))
@@ -348,6 +390,18 @@ class OrderE2ETest {
                 .andExpect(jsonPath("$.data.status").value("CANCELLED"));
 
         assertThat(stockOf(latte)).isEqualTo(10);
+        assertThat(stockOf(muffin)).isEqualTo(1);
+    }
+
+    @Test
+    void anAdminCancelsAPaidOrderAndTheStockComesBack() throws Exception {
+        int id = create(local(muffinLine(1)));
+        changeStatus("ADMIN", id, "{\"status\":\"PAID\"}").andExpect(status().isOk());
+
+        changeStatus("ADMIN", id, "{\"status\":\"CANCELLED\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"));
+
         assertThat(stockOf(muffin)).isEqualTo(1);
     }
 

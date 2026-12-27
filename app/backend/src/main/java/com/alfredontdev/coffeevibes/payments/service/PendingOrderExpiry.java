@@ -48,11 +48,11 @@ public class PendingOrderExpiry {
         for (Integer id : orders.findIdsByStatusCreatedBefore(OrderStatus.PENDING, cutoff)) {
             try {
                 if (!moneyMayBeOnTheWay(id)) {
-                    orderService.updateStatus(id, OrderStatus.CANCELLED);
+                    orderService.expire(id);
                     log.info("Order {} expired unpaid", id);
                 }
             } catch (BadRequestException e) {
-                log.debug("Order {} stopped being pending", id);
+                log.debug("Order {} not expired: {}", id, e.getMessage());
             } catch (RuntimeException e) {
                 log.warn("Could not expire order {}, will retry", id, e);
             }
@@ -71,12 +71,6 @@ public class PendingOrderExpiry {
         return charges.stream().map(GatewayPayment::paymentStatus)
                 .anyMatch(s -> s == PaymentStatus.APPROVED || s == PaymentStatus.PENDING)
                 || payments.findByOrderIdOrderByCreatedAtAscIdAsc(orderId).stream()
-                        .anyMatch(PendingOrderExpiry::holdsMoney);
-    }
-
-    /** A pending row without a charge id is only a preference. */
-    private static boolean holdsMoney(Payment row) {
-        return row.getStatus() == PaymentStatus.APPROVED
-                || row.getStatus() == PaymentStatus.PENDING && row.getMpPaymentId() != null;
+                        .anyMatch(Payment::holdsMoney);
     }
 }
