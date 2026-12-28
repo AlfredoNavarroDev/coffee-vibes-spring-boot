@@ -2,7 +2,7 @@
 
 Registro vivo de lo que se difirió a propósito durante la migración. Se revisa al cerrar cada módulo (ver la norma en `CLAUDE.md`, sección "Pendientes"): cada ítem se valida contra el código actual, se marca como resuelto, sigue abierto o se descarta, y se agregan los nuevos que hayan surgido.
 
-**Última revisión:** 2026-12-28, tras adaptar el frontend al backend Spring (frontend `0.2.0`, backend `3.0.0-beta.1.1`).
+**Última revisión:** 2026-12-28, tras adaptar el frontend al backend Spring (frontend `0.2.0`, backend `3.0.0`).
 
 ## Cómo mantener este archivo
 
