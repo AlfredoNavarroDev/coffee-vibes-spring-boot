@@ -1,6 +1,6 @@
 // Tipos del dominio Coffee Vibes, calcados del schema.prisma del backend.
 
-export type Role = "CUSTOMER" | "OWNER" | "ADMIN";
+export type Role = "CUSTOMER" | "ADMIN";
 
 export interface User {
   id: number;

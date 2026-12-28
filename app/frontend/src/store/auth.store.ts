@@ -46,5 +46,5 @@ export const useAuthStore = create<AuthState>()(
 );
 
 export function isStaff(role?: string | null) {
-  return role === "OWNER" || role === "ADMIN";
+  return role === "ADMIN";
 }
