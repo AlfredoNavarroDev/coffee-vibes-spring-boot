@@ -80,7 +80,7 @@ export interface Address {
 }
 
 export type DeliveryType = "DELIVERY" | "LOCAL";
-export type OrderStatus = "PENDING" | "PAID" | "PREPARING" | "READY" | "DELIVERED";
+export type OrderStatus = "PENDING" | "PAID" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED";
 
 export interface OrderItemModifier {
   id: number;

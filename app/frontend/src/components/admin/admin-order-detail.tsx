@@ -41,11 +41,25 @@ export function AdminOrderDetail({ orderId }: { orderId: number }) {
     }
   }
 
+  function handleCancel(warning: string | null) {
+    if (window.confirm(["¿Cancelar este pedido?", warning].filter(Boolean).join("\n\n"))) {
+      handleUpdateStatus("CANCELLED");
+    }
+  }
+
   if (loading) return <LoadingState label="Cargando pedido..." />;
   if (error) return <ErrorState message={error} onRetry={refetch} />;
   if (!order) return null;
 
   const nextStatuses = availableNextStatuses(order.status);
+  const canCancel = order.status === "PENDING" || order.status === "PAID";
+  const moneyAtStake =
+    order.status === "PAID" ||
+    order.payment?.status === "APPROVED" ||
+    (order.payment?.status === "PENDING" && Boolean(order.payment.mpPaymentId));
+  const refundWarning = moneyAtStake
+    ? "Cancelar no reembolsa: si ya hay dinero cobrado, hay que devolverlo a mano en Mercado Pago."
+    : null;
 
   return (
     <div>
@@ -76,10 +90,10 @@ export function AdminOrderDetail({ orderId }: { orderId: number }) {
         <OrderTimeline status={order.status} />
       </div>
 
-      {nextStatuses.length > 0 && (
+      {(nextStatuses.length > 0 || canCancel) && (
         <div className="mt-4 rounded-sm border border-linea-fuerte bg-pergamino-2 p-4">
           <p className="mb-3 font-mono text-[11px] uppercase tracking-wider text-espresso/55">
-            Avanzar estado del pedido
+            Cambiar estado del pedido
           </p>
           <div className="flex flex-wrap gap-2">
             {nextStatuses.map((status) => (
@@ -93,7 +107,21 @@ export function AdminOrderDetail({ orderId }: { orderId: number }) {
                 Marcar &ldquo;{ORDER_STATUS_LABEL[status]}&rdquo;
               </Button>
             ))}
+            {canCancel && (
+              <Button
+                size="sm"
+                variant="danger"
+                loading={updating === "CANCELLED"}
+                disabled={updating !== null}
+                onClick={() => handleCancel(refundWarning)}
+              >
+                Cancelar pedido
+              </Button>
+            )}
           </div>
+          {canCancel && refundWarning && (
+            <p className="mt-3 text-xs text-rojo-error">{refundWarning}</p>
+          )}
         </div>
       )}
 

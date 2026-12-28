@@ -14,6 +14,7 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   PREPARING: "En preparación",
   READY: "Listo",
   DELIVERED: "Entregado",
+  CANCELLED: "Cancelado",
 };
 
 export const ORDER_STATUS_STYLE: Record<OrderStatus, string> = {
@@ -22,6 +23,7 @@ export const ORDER_STATUS_STYLE: Record<OrderStatus, string> = {
   PREPARING: "bg-tueste/15 text-tueste-oscuro border-tueste",
   READY: "bg-verde-ok/15 text-verde-ok border-verde-ok",
   DELIVERED: "bg-espresso/10 text-espresso border-espresso/40",
+  CANCELLED: "bg-rojo-error/10 text-rojo-error border-rojo-error",
 };
 
 export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
@@ -46,5 +48,7 @@ export function nextOrderStatus(current: OrderStatus): OrderStatus | null {
 export function availableNextStatuses(current: OrderStatus): OrderStatus[] {
   const idx = ORDER_STATUS_FLOW.indexOf(current);
   if (idx === -1) return [];
+  // Desde PENDING el backend solo admite pasar a PAID (o cancelar, que va aparte).
+  if (current === "PENDING") return ["PAID"];
   return ORDER_STATUS_FLOW.slice(idx + 1);
 }

@@ -78,6 +78,9 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
   if (error) return <ErrorState message={error} onRetry={refetch} />;
   if (!order) return null;
 
+  const refundPending =
+    order.status === "CANCELLED" && order.payment?.status === "APPROVED";
+
   return (
     <div>
       <Link
@@ -175,14 +178,23 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
             Pago
           </p>
           {order.payment ? (
-            <div className="mt-2 flex items-center justify-between">
-              <span className="text-sm text-espresso/75">
-                {PAYMENT_STATUS_LABEL[order.payment.status]}
-              </span>
-              <span className="font-mono text-sm font-semibold text-tueste-oscuro">
-                {formatMoney(order.payment.amount)}
-              </span>
-            </div>
+            <>
+              <div className="mt-2 flex items-center justify-between">
+                <span className="text-sm text-espresso/75">
+                  {refundPending
+                    ? "Reembolso pendiente"
+                    : PAYMENT_STATUS_LABEL[order.payment.status]}
+                </span>
+                <span className="font-mono text-sm font-semibold text-tueste-oscuro">
+                  {formatMoney(order.payment.amount)}
+                </span>
+              </div>
+              {refundPending && (
+                <p className="mt-2 text-xs text-espresso/55">
+                  Este pedido se canceló. El reembolso se gestiona aparte.
+                </p>
+              )}
+            </>
           ) : (
             <p className="mt-2 text-sm text-espresso/55">Sin registro de pago aún.</p>
           )}

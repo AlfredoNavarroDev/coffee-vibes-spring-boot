@@ -40,7 +40,7 @@ export function AdminOrdersList() {
         >
           Todos ({orders?.length ?? 0})
         </button>
-        {ORDER_STATUS_FLOW.map((status) => (
+        {[...ORDER_STATUS_FLOW, "CANCELLED" as const].map((status) => (
           <button
             key={status}
             onClick={() => setFilter(status)}
