@@ -27,7 +27,7 @@ Surgidos al implementar `payments`.
 - **La tarea de vencimiento no se puede desactivar en los tests.** No molesta hoy porque la primera pasada llega a los 5 minutos, pero una suite más larga que comparta contexto podría verse afectada. Tratar si aparece un test intermitente o al alargarse la suite.
 
 ### Para el cut-over a producción
-- **El adaptador de Mercado Pago y la firma del webhook nunca se han ejecutado contra Mercado Pago.** Probar con credenciales sandbox, incluido que los tipos `ticket` y `atm` se acepten en Perú. Los tests usan un gateway falso.
+- **Mercado Pago probado solo en parte** (2026-12-27): la preferencia, un pago aprobado, la verificación y la firma de una notificación simulada funcionan. Falta que un aviso real del webhook actualice un pedido (en la prueba no lo hizo; causa sin confirmar, quizá el webhook está configurado en una aplicación distinta a la del token) y probar un cobro rechazado y uno en revisión. Los tests usan un gateway falso.
 - **La tarea de vencimiento corre en todas las instancias.** Es seguro por el bloqueo de la fila, pero repite las consultas a Mercado Pago. Tratar si se despliega más de una instancia.
 - **`sslmode=require` contra Neon.** Nunca se ejercitó la conexión real; los tests usan Testcontainers sin SSL.
 - **Generar siempre un `JWT_SECRET` nuevo** (32 bytes como mínimo), sea cual sea la longitud del de Express. La base empieza vacía y los ids se reasignan: un token antiguo de Express firmado con el mismo secreto podría corresponder a una cuenta nueva, con el id y el rol que lleva el token. Se difirió porque el secreto se define al desplegar. Las sesiones existentes dejan de valer.
@@ -41,7 +41,6 @@ Surgidos al implementar `payments`.
 - **`AppProperties.Jwt.toString()` (y por tanto el de `AppProperties`) incluye el secreto del JWT.** Hoy nada lo imprime. Los de `MercadoPagoProperties` y `AdminProperties` ya lo ocultan. Tratar antes de producción.
 - **Cancelar un pedido pagado no reembolsa.** El `ADMIN` devuelve el dinero a mano en Mercado Pago. El log solo avisa (`Refund needed`) si consta un cobro aprobado: un pedido marcado `PAID` a mano no deja aviso. El panel ofrece "Cancelar pedido" y avisa de que no reembolsa, y el cliente ve "Reembolso pendiente" si el pago está aprobado; ambas cosas son solo texto.
 - **Huecos en los tests del límite de peticiones:** ningún test cubre el preflight `OPTIONS`; la rama por defecto del `switch` aplica el límite de registro a cualquier otra ruta que se añada al interceptor; y las direcciones de prueba de las rutas codificadas salen de `hashCode`, así que podrían coincidir. No son fallos conocidos. Tratar al volver a tocar `auth`.
-- **`GoogleApiTokenVerifier` nunca ha verificado un token real de Google.** Los tests no pueden emitir uno. Probarlo con el frontend antes de `3.0.0`.
 - **El login del frontend muestra las cuentas de prueba con sus contraseñas, incluida una `ADMIN`** (`components/auth/login-form.tsx`). Por ahora sirven para probar contra la base de desarrollo. Quitar el recuadro, y no usar esas contraseñas, antes de producción.
 
 ### Calidad y robustez
@@ -93,6 +92,7 @@ Tomadas el 2026-12-27; dejan de ser pendientes.
 
 | Ítem | Fecha | Cierre |
 |---|---|---|
+| `GoogleApiTokenVerifier` no había verificado un token real de Google; el login con Google funciona desde el frontend | 2026-12-27 | Prueba manual |
 | `docker compose up` completo ejecutado, con los dos servicios respondiendo en sus puertos | 2026-12-27 | `feat/frontend-spring` |
 | El frontend mencionaba el rol `OWNER`, que el backend no emite | 2026-12-27 | `ca7e9f2` |
 | La imagen del frontend corría como root, su `.dockerignore` no excluía `.env.production*` y no fijaba `HOSTNAME` | 2026-12-27 | `2f9b26f` |

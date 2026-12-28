@@ -168,7 +168,7 @@ cd app
 docker compose up --build
 ```
 
-El backend corre dentro del contenedor con un usuario sin privilegios y con el perfil `prod`, que usa el enlace de pago real de Mercado Pago. Para probar pagos en sandbox, añadir `APP_MP_SANDBOX=true` a `app/backend/.env`, junto con credenciales de prueba.
+El backend corre dentro del contenedor con un usuario sin privilegios y con el perfil `prod`, que usa el enlace de pago real de Mercado Pago. Para probar pagos con usuarios de prueba de Mercado Pago, usar el token del vendedor de prueba, dejar `APP_MP_SANDBOX` en `false` y pagar iniciando sesión con el comprador de prueba. `APP_MP_SANDBOX=true` usa el enlace de sandbox, en el que el formulario de tarjeta falló en la prueba del 2026-12-27.
 
 ## Configurar el webhook de Mercado Pago
 
