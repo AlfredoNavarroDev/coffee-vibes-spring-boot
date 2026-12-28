@@ -1,6 +1,6 @@
 # Cambios del frontend para el backend Spring
 
-Cambios que necesitaba el frontend (`app/frontend`) para funcionar bien contra el backend Spring Boot. Los 17 se aplicaron en la versión `0.2.0`; quedan las comprobaciones del final: nada se ha probado todavía en un navegador.
+Cambios que necesitaba el frontend (`app/frontend`) para funcionar bien contra el backend Spring Boot. Los 17 se aplicaron en la versión `0.2.0`; quedan las comprobaciones del final.
 
 **Última revisión:** 2026-12-27, tras adaptar el frontend (`0.2.0`).
 
@@ -42,7 +42,7 @@ El cambio 11 no tiene camino en la interfaz: ninguna pantalla pasa una direcció
 Comprobaciones pendientes.
 
 - **Borrar `cv_token` y `cv_cart` del navegador** al cambiar de backend: la base es nueva y los ids se reasignan.
-- **Recorrido en el navegador:** login, límites del carrito (6, 8, 16), error del pedido en el checkout (7), cancelar desde el panel (1 a 5), pedido cancelado en la vista del cliente (3, 17) y 429 en login y registro (14).
-- **Checkout (9 y 13):** Mercado Pago se abre ahora en la misma pestaña. Comprobar la ida y la vuelta, incluido el botón "Atrás".
+- **Probado en el navegador (2026-12-27, Docker y base de desarrollo):** login de cliente y administrador, tope de stock en el carrito (6), error de stock en el checkout y quitar la línea (7), redirección a Mercado Pago sandbox en la misma pestaña (13), pedido creado con el carrito vacío (9), sondeo cada 15 s (12), cancelar desde el panel con su filtro e ingresos (1, 2, 5), pedido cancelado en ambas vistas (3) y bloqueo tras un 429 en el login (14). Los clics se enviaron por DOM: el ratón de la herramienta dejó de llegar a la página.
+- **Falta probar:** producto con tamaños sin cargar (8), límites de 20 líneas y 20 modificadores (16), pasar un pedido a `PAID` y avisos de reembolso (4, 5, 17), cobro en revisión (15), 429 en el registro y el botón "Atrás" desde Mercado Pago (13).
 - **Login con Google:** el backend nunca ha verificado un token real.
 - **Pagos:** hacer un pago completo en sandbox, incluido un cobro en revisión (12, 15). `verify` responde `APPROVED` para un pedido ya pagado, y un pedido sin pagar pasa a `CANCELLED` a los 75 minutos (hasta 5 más por la frecuencia de la tarea).

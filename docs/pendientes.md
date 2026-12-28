@@ -40,7 +40,6 @@ Surgidos al implementar `payments`.
 - **Swagger UI y el JSON de OpenAPI son públicos en `prod`.** Se mantuvo así porque producción es una demo. Decidir al desplegar.
 - **`AppProperties.Jwt.toString()` (y por tanto el de `AppProperties`) incluye el secreto del JWT.** Hoy nada lo imprime. Los de `MercadoPagoProperties` y `AdminProperties` ya lo ocultan. Tratar antes de producción.
 - **Cancelar un pedido pagado no reembolsa.** El `ADMIN` devuelve el dinero a mano en Mercado Pago. El log solo avisa (`Refund needed`) si consta un cobro aprobado: un pedido marcado `PAID` a mano no deja aviso. El panel ofrece "Cancelar pedido" y avisa de que no reembolsa, y el cliente ve "Reembolso pendiente" si el pago está aprobado; ambas cosas son solo texto.
-- **`docker compose up` completo no se ha ejecutado.** El endurecimiento se comprobó con contenedores sueltos. Probarlo antes de desplegar.
 - **Huecos en los tests del límite de peticiones:** ningún test cubre el preflight `OPTIONS`; la rama por defecto del `switch` aplica el límite de registro a cualquier otra ruta que se añada al interceptor; y las direcciones de prueba de las rutas codificadas salen de `hashCode`, así que podrían coincidir. No son fallos conocidos. Tratar al volver a tocar `auth`.
 - **`GoogleApiTokenVerifier` nunca ha verificado un token real de Google.** Los tests no pueden emitir uno. Probarlo con el frontend antes de `3.0.0`.
 - **El login del frontend muestra las cuentas de prueba con sus contraseñas, incluida una `ADMIN`** (`components/auth/login-form.tsx`). Por ahora sirven para probar contra la base de desarrollo. Quitar el recuadro, y no usar esas contraseñas, antes de producción.
@@ -94,6 +93,7 @@ Tomadas el 2026-12-27; dejan de ser pendientes.
 
 | Ítem | Fecha | Cierre |
 |---|---|---|
+| `docker compose up` completo ejecutado, con los dos servicios respondiendo en sus puertos | 2026-12-27 | `feat/frontend-spring` |
 | El frontend mencionaba el rol `OWNER`, que el backend no emite | 2026-12-27 | `ca7e9f2` |
 | La imagen del frontend corría como root, su `.dockerignore` no excluía `.env.production*` y no fijaba `HOSTNAME` | 2026-12-27 | `2f9b26f` |
 | Un cliente podía abrir otro checkout con un cobro en revisión guardado; `create-preference` lo rechaza (lo que queda abierto está en "Pagos") | 2026-12-27 | `ee6453a` |
