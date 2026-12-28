@@ -28,6 +28,8 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
   const [retryingPayment, setRetryingPayment] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const deadlineRef = useRef<number | null>(null);
+  // Último resultado de verify: un cobro rechazado anterior no debe recargar en cada sondeo.
+  const lastSeenRef = useRef<string | null>(null);
 
   const status = order?.status;
   const paymentStatus = order?.payment?.status;
@@ -47,7 +49,9 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
       try {
         const result = await paymentsApi.verifyPayment(orderId);
         const newReview = result.status === "PENDING" && !!result.orderStatus && !inReview;
-        if (result.status !== paymentStatus || newReview) refetch();
+        const changed = result.status !== paymentStatus && result.status !== lastSeenRef.current;
+        lastSeenRef.current = result.status;
+        if (changed || newReview) refetch();
       } catch {
         // ignorar errores de polling
       }
