@@ -2,7 +2,7 @@
 
 Registro vivo de lo que se difirió a propósito durante la migración. Se revisa al cerrar cada módulo (ver la norma en `CLAUDE.md`, sección "Pendientes"): cada ítem se valida contra el código actual, se marca como resuelto, sigue abierto o se descarta, y se agregan los nuevos que hayan surgido.
 
-**Última revisión:** 2026-12-28, tras adaptar el frontend al backend Spring (frontend `1.0.0`, backend `3.0.0`).
+**Última revisión:** 2026-12-28, tras probar un reembolso desde Mercado Pago (frontend `1.0.1`, backend `3.0.0`).
 
 ## Cómo mantener este archivo
 
@@ -32,7 +32,6 @@ Surgidos al implementar `payments`.
 - **La tarea de vencimiento corre en todas las instancias.** Es seguro por el bloqueo de la fila, pero repite las consultas a Mercado Pago. Tratar si se despliega más de una instancia.
 - **`sslmode=require` contra Neon.** Nunca se ejercitó la conexión real; los tests usan Testcontainers sin SSL.
 - **Generar siempre un `JWT_SECRET` nuevo** (32 bytes como mínimo), sea cual sea la longitud del de Express. La base empieza vacía y los ids se reasignan: un token antiguo de Express firmado con el mismo secreto podría corresponder a una cuenta nueva, con el id y el rol que lleva el token. Se difirió porque el secreto se define al desplegar. Las sesiones existentes dejan de valer.
-- **`.env` no lo lee `spring-boot:run`.** Documentar cómo cargar variables en desarrollo o añadir un mecanismo. Se difirió porque el perfil `dev` trae los valores necesarios para desarrollar y Docker Compose sí lee el archivo.
 - **El JWT de quien pre-registró un email sigue valiendo después de que Google vincule la cuenta**, hasta que expira (24 h por defecto). Revocarlo exige una columna nueva; con el esquema en Flyway ya es posible añadirla en una migración. Decidir antes del cut-over.
 - **Locking optimista (`@Version`) en productos.** Se descartó cuando el esquema era de Prisma. Ahora una migración Flyway puede añadir la columna, pero el cliente tendría que enviar la versión y eso cambia el contrato. Hoy se usa lock pesimista. Decidir si merece la pena antes de producción.
 - **Una coincidencia por email sobrescribe un `googleId` distinto que la cuenta ya tuviera** (igual que Express). Rechazarlo es una decisión de producto, por eso no se cambió. Decidir antes de producción.
@@ -94,6 +93,8 @@ Tomadas el 2026-12-27; dejan de ser pendientes.
 
 | Ítem | Fecha | Cierre |
 |---|---|---|
+| `.env` no lo lee `spring-boot:run`: la forma de cargarlo está documentada en `docs/desarrollo-local.md` | 2026-12-28 | `de5f873` |
+| Un reembolso no se distinguía del estado "Pagado" y seguía sumando en "Ingresos confirmados" | 2026-12-28 | `c5ed2e9` |
 | `GoogleApiTokenVerifier` no había verificado un token real de Google; el login con Google funciona desde el frontend | 2026-12-27 | Prueba manual |
 | `docker compose up` completo ejecutado, con los dos servicios respondiendo en sus puertos | 2026-12-27 | `feat/frontend-spring` |
 | El frontend mencionaba el rol `OWNER`, que el backend no emite | 2026-12-27 | `ca7e9f2` |
