@@ -207,7 +207,7 @@ export function LoginForm() {
       <div className="mt-5 rounded-3xl border border-tueste/15 bg-pergamino/65 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
         <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-espresso/45">
           <Sparkles className="h-3.5 w-3.5 text-miel" />
-          Cuentas de prueba (seed)
+          Cuentas de prueba
         </p>
         <ul className="mt-1.5 grid gap-1 text-xs text-espresso/58">
           <li>cliente@test.com / test123</li>

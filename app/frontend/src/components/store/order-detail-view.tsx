@@ -60,11 +60,13 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
   }, [status, paymentStatus, inReview, orderId, refetch]);
 
   // Cuando el estado cambia de PENDING a PAID, mostramos notificación
-  const wasPending = useRef(true);
+  const wasPending = useRef(false);
   useEffect(() => {
     if (!status) return;
-    if (!wasPending.current && status === "PAID") {
-      toast.success("¡Pago confirmado! Tu pedido ya está en proceso.");
+    if (wasPending.current && status === "PAID") {
+      toast.success("¡Pago confirmado! Tu pedido ya está en proceso.", {
+        id: "payment-confirmed",
+      });
     }
     wasPending.current = status === "PENDING";
   }, [status]);
@@ -127,7 +129,7 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
         <div className="mt-4 rounded-sm border border-miel bg-miel-claro/10 px-4 py-3">
           <p className="text-sm text-tueste-oscuro">
             {inReview
-              ? "Tu pago está en revisión. Te avisaremos cuando se confirme."
+              ? "Tu pago está en revisión. Vuelve a esta página para ver el resultado."
               : "Este pedido aún no tiene un pago confirmado."}
           </p>
           <div className="mt-3 flex gap-2">
@@ -146,7 +148,7 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
                   const result = await paymentsApi.verifyPayment(orderId);
                   refetch();
                   if (result.status === "APPROVED") {
-                    toast.success("¡Pago confirmado!");
+                    toast.success("¡Pago confirmado!", { id: "payment-confirmed" });
                   } else if (result.status === "PENDING") {
                     toast.info(
                       result.message ||

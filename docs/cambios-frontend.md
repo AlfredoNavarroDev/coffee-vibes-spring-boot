@@ -1,4 +1,4 @@
-# Cambios pendientes en el frontend
+# Cambios del frontend para el backend Spring
 
 Cambios que necesitaba el frontend (`app/frontend`) para funcionar bien contra el backend Spring Boot. Los 17 se aplicaron en la versión `0.2.0`; quedan las comprobaciones del final: nada se ha probado todavía en un navegador.
 
