@@ -16,7 +16,7 @@ Esta es la tercera generación de Coffee Vibes. La versión mayor identifica la 
 
 ## Estado de la migración
 
-Versión actual del backend: `3.0.0-beta.1.1`; del frontend, `0.2.0`.
+Versión actual del backend: `3.0.0`; del frontend, `1.0.0`.
 
 | Etapa | Módulos | Estado |
 |-------|---------|--------|
@@ -27,7 +27,7 @@ Versión actual del backend: `3.0.0-beta.1.1`; del frontend, `0.2.0`.
 | 5 | `orders`: pedidos, reserva de stock y estados | Completada |
 | 6 | `payments`: pagos con Mercado Pago, webhook y vencimiento de pedidos | Completada |
 
-El frontend está adaptado al backend nuevo; falta probarlo en el navegador, con Google y con Mercado Pago (ver `docs/cambios-frontend.md`). La integración con Mercado Pago todavía no se ha probado contra Mercado Pago (ver `docs/pendientes.md`). El backend Express original se conserva solo como referencia de contrato: ya no es compatible con la base de datos.
+El frontend está adaptado al backend nuevo y probado en el navegador, con Google y con usuarios de prueba de Mercado Pago. Queda sin probar un reembolso o contracargo desde Mercado Pago (ver `docs/pendientes.md`). El backend Express original se conserva solo como referencia de contrato: ya no es compatible con la base de datos.
 
 ## Stack
 
