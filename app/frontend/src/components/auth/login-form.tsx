@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { authApi } from "@/services/auth.service";
 import { useAuthStore, isStaff } from "@/store/auth.store";
 import { getApiErrorMessage } from "@/lib/api-client";
+import { useCooldown } from "@/hooks/use-cooldown";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Coffee, Sparkles } from "lucide-react";
@@ -52,6 +53,7 @@ export function LoginForm() {
   const next = params.get("next");
   const setAuth = useAuthStore((s) => s.setAuth);
   const [submitting, setSubmitting] = useState(false);
+  const [cooling, startOn429] = useCooldown();
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const googleButtonRef = useRef<HTMLDivElement>(null);
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
@@ -71,6 +73,7 @@ export function LoginForm() {
       router.push(next || (isStaff(result.user.role) ? "/admin" : "/tienda"));
     } catch (err) {
       toast.error(getApiErrorMessage(err));
+      startOn429(err);
     } finally {
       setSubmitting(false);
     }
@@ -101,6 +104,7 @@ export function LoginForm() {
             router.push(next || (isStaff(result.user.role) ? "/admin" : "/tienda"));
           } catch (err) {
             toast.error(getApiErrorMessage(err));
+            startOn429(err);
           } finally {
             setGoogleSubmitting(false);
           }
@@ -127,7 +131,7 @@ export function LoginForm() {
     script.defer = true;
     script.onload = renderGoogleButton;
     document.head.appendChild(script);
-  }, [googleClientId, next, router, setAuth]);
+  }, [googleClientId, next, router, setAuth, startOn429]);
 
   return (
     <div className="rounded-[28px] border border-white/60 bg-white/45 p-5 shadow-[0_28px_80px_rgba(43,27,20,0.12),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-2xl sm:p-6">
@@ -167,6 +171,7 @@ export function LoginForm() {
           size="lg"
           fullWidth
           loading={submitting}
+          disabled={cooling}
           className="mt-1 rounded-[999px] border-tueste-oscuro bg-tueste-oscuro text-pergamino shadow-[0_18px_45px_rgba(74,40,24,0.22)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-tueste hover:shadow-[0_22px_55px_rgba(74,40,24,0.28)] active:translate-y-0 active:scale-[0.98]"
         >
           Ingresar
@@ -184,7 +189,7 @@ export function LoginForm() {
       {googleClientId ? (
         <div
           ref={googleButtonRef}
-          className={googleSubmitting ? "pointer-events-none opacity-60" : ""}
+          className={googleSubmitting || cooling ? "pointer-events-none opacity-60" : ""}
         />
       ) : (
         <p className="rounded-2xl bg-miel/10 px-3 py-2 text-center text-xs text-espresso/55">
@@ -202,7 +207,7 @@ export function LoginForm() {
       <div className="mt-5 rounded-3xl border border-tueste/15 bg-pergamino/65 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
         <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-espresso/45">
           <Sparkles className="h-3.5 w-3.5 text-miel" />
-          Cuentas de prueba (seed)
+          Cuentas de prueba
         </p>
         <ul className="mt-1.5 grid gap-1 text-xs text-espresso/58">
           <li>cliente@test.com / test123</li>

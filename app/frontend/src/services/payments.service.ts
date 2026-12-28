@@ -18,8 +18,9 @@ export const paymentsApi = {
   },
 
   async verifyPayment(orderId: number) {
+    // orderStatus is Mercado Pago's raw charge status, not the order's; only sent when a charge was found.
     const { data } = await api.post<
-      ApiSuccess<{ status: string; message?: string }>
+      ApiSuccess<{ status: string; orderStatus?: string; message?: string }>
     >(`/payments/verify/${orderId}`);
     return data.data;
   },

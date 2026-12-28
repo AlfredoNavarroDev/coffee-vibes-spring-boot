@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { authApi } from "@/services/auth.service";
 import { useAuthStore } from "@/store/auth.store";
 import { getApiErrorMessage } from "@/lib/api-client";
+import { useCooldown } from "@/hooks/use-cooldown";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Coffee } from "lucide-react";
@@ -26,6 +27,7 @@ export function RegisterForm() {
   const router = useRouter();
   const setAuth = useAuthStore((s) => s.setAuth);
   const [submitting, setSubmitting] = useState(false);
+  const [cooling, startOn429] = useCooldown();
 
   const {
     register,
@@ -42,6 +44,7 @@ export function RegisterForm() {
       router.push("/tienda");
     } catch (err) {
       toast.error(getApiErrorMessage(err));
+      startOn429(err);
     } finally {
       setSubmitting(false);
     }
@@ -92,6 +95,7 @@ export function RegisterForm() {
           size="lg"
           fullWidth
           loading={submitting}
+          disabled={cooling}
           className="mt-1 rounded-[999px] border-tueste-oscuro bg-tueste-oscuro text-pergamino shadow-[0_18px_45px_rgba(74,40,24,0.22)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-tueste hover:shadow-[0_22px_55px_rgba(74,40,24,0.28)] active:translate-y-0 active:scale-[0.98]"
         >
           Crear cuenta

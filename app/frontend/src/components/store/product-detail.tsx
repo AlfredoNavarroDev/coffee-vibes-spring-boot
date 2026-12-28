@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { StockBar } from "@/components/ui/stock-bar";
 import { formatMoney, cn } from "@/lib/utils";
 import { SIZE_LABEL } from "@/lib/order-status";
-import { useCartStore } from "@/store/cart.store";
+import { useCartStore, MAX_MODIFIERS, MAX_QUANTITY } from "@/store/cart.store";
 import type { ProductModifier, ProductSize } from "@/types";
 
 export function ProductDetail({ productId }: { productId: number }) {
@@ -38,8 +38,13 @@ export function ProductDetail({ productId }: { productId: number }) {
   if (!product) return null;
 
   const outOfStock = product.stock <= 0;
+  const noSizes = product.hasSizes && !product.sizes?.length;
 
   const toggleModifier = (mod: ProductModifier) => {
+    if (selectedMods.length >= MAX_MODIFIERS && !selectedMods.some((m) => m.id === mod.id)) {
+      toast.error(`Puedes elegir hasta ${MAX_MODIFIERS} extras.`);
+      return;
+    }
     setSelectedMods((prev) =>
       prev.some((m) => m.id === mod.id)
         ? prev.filter((m) => m.id !== mod.id)
@@ -52,10 +57,20 @@ export function ProductDetail({ productId }: { productId: number }) {
       toast.error("Elige un tamaño antes de continuar.");
       return;
     }
-    addItem({ product, size: selectedSize, modifiers: selectedMods, quantity });
-    toast.success(`${product.name} agregado al carrito`, {
-      description: `${quantity} × ${formatMoney(unitPrice)}`,
-    });
+    const added = addItem({ product, size: selectedSize, modifiers: selectedMods, quantity });
+    if (added === 0) {
+      toast.error("No se pudo agregar: llegaste al stock disponible o al límite del pedido.");
+      return;
+    }
+    if (added < quantity) {
+      toast.info(
+        `Solo se agregaron ${added} de ${quantity} unidades: llegaste al stock disponible o al límite del pedido.`
+      );
+    } else {
+      toast.success(`${product.name} agregado al carrito`, {
+        description: `${quantity} × ${formatMoney(unitPrice)}`,
+      });
+    }
     setQuantity(1);
   };
 
@@ -190,7 +205,7 @@ export function ProductDetail({ productId }: { productId: number }) {
               </button>
               <span className="w-10 text-center font-mono text-sm">{quantity}</span>
               <button
-                onClick={() => setQuantity((q) => Math.min(product.stock, q + 1))}
+                onClick={() => setQuantity((q) => Math.min(product.stock, MAX_QUANTITY, q + 1))}
                 className="flex h-11 w-11 items-center justify-center text-espresso/60 hover:text-tueste-oscuro"
                 aria-label="Aumentar cantidad"
               >
@@ -201,10 +216,10 @@ export function ProductDetail({ productId }: { productId: number }) {
             <Button
               size="lg"
               className="flex-1"
-              disabled={outOfStock}
+              disabled={outOfStock || noSizes}
               onClick={handleAddToCart}
             >
-              {outOfStock ? "Agotado" : "Agregar al carrito"}
+              {outOfStock ? "Agotado" : noSizes ? "No disponible" : "Agregar al carrito"}
             </Button>
           </div>
         </div>

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Coffee, Minus, Plus, Trash2 } from "lucide-react";
-import { useCartStore, lineUnitTotal, lineTotal } from "@/store/cart.store";
+import { useCartStore, lineMax, lineUnitTotal, lineTotal } from "@/store/cart.store";
 import { useAuthStore } from "@/store/auth.store";
 import { formatMoney } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -101,7 +101,7 @@ export function CartView() {
                   </span>
                   <button
                     onClick={() => updateQuantity(line.lineId, line.quantity + 1)}
-                    disabled={line.quantity >= line.maxStock}
+                    disabled={line.quantity >= lineMax(lines, line)}
                     className="flex h-8 w-8 items-center justify-center text-espresso/60 hover:text-tueste-oscuro disabled:opacity-30"
                     aria-label="Aumentar cantidad"
                   >

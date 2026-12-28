@@ -13,7 +13,7 @@ Migración del backend de Coffee Vibes (Express + Prisma + PostgreSQL) a Spring 
 ```
 app/
 ├── backend/                  Spring Boot (Java 21, Maven) — código nuevo
-├── frontend/                 Next.js — NO se modifica
+├── frontend/                 Next.js — adaptado al backend Spring; se puede modificar
 ├── legacy-backend-express/   Backend Express original — referencia de contrato, NO se modifica
 └── docker-compose.yml        healthcheck a /api/health; se mantiene sin cambios de contrato
 docs/superpowers/{specs,plans}/
@@ -79,7 +79,7 @@ SemVer: PATCH = corrección de bug; MINOR = funcionalidad compatible; MAJOR = ca
 
 Backend durante la migración (la `3.0.0` es la tercera generación: `irds` fue la 1.x y el Express la 2.x, aunque su `package.json` diga `1.0.0`): `3.0.0-alpha.1` catalog, `alpha.2` users + auth, `alpha.2.1` esquema con Flyway, `alpha.3` addresses, `alpha.4` orders, `3.0.0-beta.1` payments, `3.0.0` cuando todo esté probado con el frontend. Correcciones dentro de una etapa ya cerrada suben un sufijo (`3.0.0-alpha.1.1`).
 
-El frontend se versiona aparte (hoy `0.1.1`) y solo sube si se modifica.
+El frontend se versiona aparte (hoy `0.2.0`) y solo sube si se modifica.
 
 ## README
 
@@ -91,7 +91,7 @@ El frontend se versiona aparte (hoy `0.1.1`) y solo sube si se modifica.
 
 **Norma:** al cerrar cada módulo, antes de abrir el PR final, revisar ese archivo: validar cada ítem abierto contra el código actual, pasar a "Resueltos" lo que ya se cerró (con commit o PR), descartar con motivo lo que ya no aplica, y registrar lo nuevo que haya surgido (qué es, por qué se difirió, en qué etapa tratarlo). Actualizar la fecha de "Última revisión". Es un cambio solo de documentación: no sube versión. Al empezar una etapa, leerlo para ver qué ítems le tocan.
 
-**Frontend:** al cerrar cada módulo, anotar en `docs/cambios-frontend.md` lo que habrá que cambiar en el frontend (que no se modifica durante la migración).
+**Frontend:** la migración ya terminó y el frontend se puede modificar. Un cambio del backend que obligue a cambiar el frontend se aplica o, si se difiere, se anota en `docs/cambios-frontend.md`.
 
 ## Reglas de trabajo con git
 

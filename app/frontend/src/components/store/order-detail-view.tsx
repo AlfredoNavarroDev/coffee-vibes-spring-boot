@@ -27,39 +27,49 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
   );
   const [retryingPayment, setRetryingPayment] = useState(false);
   const [verifying, setVerifying] = useState(false);
-  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const deadlineRef = useRef<number | null>(null);
+  // Último resultado de verify: un cobro rechazado anterior no debe recargar en cada sondeo.
+  const lastSeenRef = useRef<string | null>(null);
 
-  // Polling: si el pedido sigue pendiente, intenta verificar el pago cada 5s
-  // consultando directamente la API de Mercado Pago.
+  const status = order?.status;
+  const paymentStatus = order?.payment?.status;
+  // Cobro creado en Mercado Pago que aún no se decide: no se debe pagar de nuevo.
+  const inReview = paymentStatus === "PENDING" && !!order?.payment?.mpPaymentId;
+
+  // Sondeo: cada 15 s durante 5 minutos, y recarga solo si algo cambió
+  // (recargar pone la vista en "Cargando" y reinicia este efecto).
   useEffect(() => {
-    if (order && order.status === "PENDING") {
-      pollingRef.current = setInterval(async () => {
-        try {
-          await paymentsApi.verifyPayment(orderId);
-          refetch();
-        } catch {
-          // ignorar errores de polling
-        }
-      }, 5000);
-    }
-    return () => {
-      if (pollingRef.current) {
-        clearInterval(pollingRef.current);
-        pollingRef.current = null;
+    if (status !== "PENDING" || !paymentStatus) return;
+    const interval = setInterval(async () => {
+      deadlineRef.current ??= Date.now() + 5 * 60_000;
+      if (Date.now() >= deadlineRef.current) {
+        clearInterval(interval);
+        return;
       }
-    };
-  }, [order?.status, orderId, refetch]);
+      try {
+        const result = await paymentsApi.verifyPayment(orderId);
+        const newReview = result.status === "PENDING" && !!result.orderStatus && !inReview;
+        const changed = result.status !== paymentStatus && result.status !== lastSeenRef.current;
+        lastSeenRef.current = result.status;
+        if (changed || newReview) refetch();
+      } catch {
+        // ignorar errores de polling
+      }
+    }, 15_000);
+    return () => clearInterval(interval);
+  }, [status, paymentStatus, inReview, orderId, refetch]);
 
   // Cuando el estado cambia de PENDING a PAID, mostramos notificación
-  const wasPending = useRef(true);
+  const wasPending = useRef(false);
   useEffect(() => {
-    if (order && !wasPending.current && order.status === "PAID") {
-      toast.success("¡Pago confirmado! Tu pedido ya está en proceso.");
+    if (!status) return;
+    if (wasPending.current && status === "PAID") {
+      toast.success("¡Pago confirmado! Tu pedido ya está en proceso.", {
+        id: "payment-confirmed",
+      });
     }
-    if (order) {
-      wasPending.current = order.status === "PENDING";
-    }
-  }, [order?.status]);
+    wasPending.current = status === "PENDING";
+  }, [status]);
 
   async function handleRetryPayment() {
     setRetryingPayment(true);
@@ -68,7 +78,13 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
       const url = preference.initPoint || preference.sandboxInitPoint;
       if (url) window.location.href = url;
     } catch (err) {
-      toast.error(getApiErrorMessage(err));
+      const message = getApiErrorMessage(err);
+      if (message === "Tu pago está en revisión") {
+        toast.info(message);
+        refetch();
+      } else {
+        toast.error(message);
+      }
     } finally {
       setRetryingPayment(false);
     }
@@ -77,6 +93,9 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
   if (loading) return <LoadingState label="Cargando tu pedido..." />;
   if (error) return <ErrorState message={error} onRetry={refetch} />;
   if (!order) return null;
+
+  const refundPending =
+    order.status === "CANCELLED" && order.payment?.status === "APPROVED";
 
   return (
     <div>
@@ -109,12 +128,16 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
       {order.status === "PENDING" && (
         <div className="mt-4 rounded-sm border border-miel bg-miel-claro/10 px-4 py-3">
           <p className="text-sm text-tueste-oscuro">
-            Este pedido aún no tiene un pago confirmado.
+            {inReview
+              ? "Tu pago está en revisión. Vuelve a esta página para ver el resultado."
+              : "Este pedido aún no tiene un pago confirmado."}
           </p>
           <div className="mt-3 flex gap-2">
-            <Button size="sm" loading={retryingPayment} onClick={handleRetryPayment}>
-              Pagar ahora
-            </Button>
+            {!inReview && (
+              <Button size="sm" loading={retryingPayment} onClick={handleRetryPayment}>
+                Pagar ahora
+              </Button>
+            )}
             <Button
               size="sm"
               variant="outline"
@@ -125,11 +148,20 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
                   const result = await paymentsApi.verifyPayment(orderId);
                   refetch();
                   if (result.status === "APPROVED") {
-                    toast.success("¡Pago confirmado!");
+                    toast.success("¡Pago confirmado!", { id: "payment-confirmed" });
                   } else if (result.status === "PENDING") {
-                    toast.info(result.message || "Aún no se detecta el pago. Vuelve a intentar después de pagar.");
-                  } else {
+                    toast.info(
+                      result.message ||
+                        (result.orderStatus
+                          ? "Tu pago está en revisión"
+                          : "Aún no se detecta el pago. Vuelve a intentar después de pagar.")
+                    );
+                  } else if (result.status === "REJECTED" || result.status === "REFUNDED") {
                     toast.error("El pago fue rechazado.");
+                  } else if (result.status === "CANCELLED") {
+                    toast.info("El pedido está cancelado.");
+                  } else {
+                    toast.info("El estado del pedido cambió.");
                   }
                 } catch (err) {
                   toast.error(getApiErrorMessage(err));
@@ -175,14 +207,23 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
             Pago
           </p>
           {order.payment ? (
-            <div className="mt-2 flex items-center justify-between">
-              <span className="text-sm text-espresso/75">
-                {PAYMENT_STATUS_LABEL[order.payment.status]}
-              </span>
-              <span className="font-mono text-sm font-semibold text-tueste-oscuro">
-                {formatMoney(order.payment.amount)}
-              </span>
-            </div>
+            <>
+              <div className="mt-2 flex items-center justify-between">
+                <span className="text-sm text-espresso/75">
+                  {refundPending
+                    ? "Reembolso pendiente"
+                    : PAYMENT_STATUS_LABEL[order.payment.status]}
+                </span>
+                <span className="font-mono text-sm font-semibold text-tueste-oscuro">
+                  {formatMoney(order.payment.amount)}
+                </span>
+              </div>
+              {refundPending && (
+                <p className="mt-2 text-xs text-espresso/55">
+                  Este pedido se canceló. El reembolso se gestiona aparte.
+                </p>
+              )}
+            </>
           ) : (
             <p className="mt-2 text-sm text-espresso/55">Sin registro de pago aún.</p>
           )}

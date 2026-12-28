@@ -18,6 +18,21 @@ export interface CartLine {
   maxStock: number;
 }
 
+export const MAX_LINES = 20;
+export const MAX_QUANTITY = 100;
+export const MAX_MODIFIERS = 20;
+
+/** Máximo para una línea: el stock es del producto, así que descuenta sus otras líneas. */
+export function lineMax(
+  lines: CartLine[],
+  line: Pick<CartLine, "lineId" | "productId" | "maxStock">
+) {
+  const others = lines
+    .filter((l) => l.productId === line.productId && l.lineId !== line.lineId)
+    .reduce((sum, l) => sum + l.quantity, 0);
+  return Math.max(0, Math.min(MAX_QUANTITY, line.maxStock - others));
+}
+
 interface CartState {
   lines: CartLine[];
   addItem: (input: {
@@ -25,7 +40,7 @@ interface CartState {
     size: ProductSize | null;
     modifiers: ProductModifier[];
     quantity: number;
-  }) => void;
+  }) => number; // unidades agregadas
   removeLine: (lineId: string) => void;
   updateQuantity: (lineId: string, quantity: number) => void;
   clear: () => void;
@@ -55,20 +70,28 @@ export const useCartStore = create<CartState>()(
         const modifierIds = modifiers.map((m) => m.id);
         const key = lineKey(product.id, size?.id ?? null, modifierIds);
 
-        set((state) => {
-          const existing = state.lines.find((l) => l.lineId === key);
-          if (existing) {
-            const nextQty = Math.min(
-              existing.quantity + quantity,
-              existing.maxStock
-            );
-            return {
-              lines: state.lines.map((l) =>
-                l.lineId === key ? { ...l, quantity: nextQty } : l
-              ),
-            };
-          }
+        // El stock recién leído vale para todas las líneas del producto
+        const lines = get().lines.map((l) =>
+          l.productId === product.id ? { ...l, maxStock: product.stock } : l
+        );
+        const existing = lines.find((l) => l.lineId === key);
+        const max = lineMax(lines, {
+          lineId: key,
+          productId: product.id,
+          maxStock: product.stock,
+        });
+        const added =
+          !existing && lines.length >= MAX_LINES
+            ? 0
+            : Math.max(0, Math.min(quantity, max - (existing?.quantity ?? 0)));
 
+        if (existing) {
+          set({
+            lines: lines.map((l) =>
+              l.lineId === key ? { ...l, quantity: l.quantity + added } : l
+            ),
+          });
+        } else if (added > 0) {
           const newLine: CartLine = {
             lineId: key,
             productId: product.id,
@@ -84,12 +107,14 @@ export const useCartStore = create<CartState>()(
               name: m.name,
               extraPrice: Number(m.extraPrice),
             })),
-            quantity: Math.min(quantity, product.stock),
+            quantity: added,
             maxStock: product.stock,
           };
-
-          return { lines: [...state.lines, newLine] };
-        });
+          set({ lines: [...lines, newLine] });
+        } else {
+          set({ lines });
+        }
+        return added;
       },
 
       removeLine: (lineId) =>
@@ -100,7 +125,7 @@ export const useCartStore = create<CartState>()(
           lines: state.lines
             .map((l) =>
               l.lineId === lineId
-                ? { ...l, quantity: Math.max(1, Math.min(quantity, l.maxStock)) }
+                ? { ...l, quantity: Math.max(1, Math.min(quantity, lineMax(state.lines, l))) }
                 : l
             )
             .filter((l) => l.quantity > 0),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "@/lib/api-client";
 
 interface UseAsyncDataResult<T> {
@@ -55,11 +55,12 @@ export function useAsyncData<T>(
   }, [depsKey]);
 
   const loading = resolved?.key !== depsKey;
+  const refetch = useCallback(() => setTick((t) => t + 1), []);
 
   return {
     data: loading ? null : resolved!.data,
     loading,
     error: loading ? null : resolved!.error,
-    refetch: () => setTick((t) => t + 1),
+    refetch,
   };
 }

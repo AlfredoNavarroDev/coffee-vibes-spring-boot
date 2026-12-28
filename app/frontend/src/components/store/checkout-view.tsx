@@ -3,20 +3,20 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { MapPin, Plus, Store } from "lucide-react";
+import { MapPin, Plus, Store, Trash2 } from "lucide-react";
 import { useCartStore, lineUnitTotal } from "@/store/cart.store";
 import { useAuthStore } from "@/store/auth.store";
 import { useAsyncData } from "@/hooks/use-async-data";
 import { addressesApi } from "@/services/addresses.service";
 import { ordersApi } from "@/services/orders.service";
 import { paymentsApi } from "@/services/payments.service";
-import { getApiErrorMessage } from "@/lib/api-client";
+import { ApiRequestError, getApiErrorMessage } from "@/lib/api-client";
 import { formatMoney, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { EmptyState, LoadingState } from "@/components/ui/states";
 import { AddressForm } from "@/components/store/address-form";
-import type { CreateOrderPayload, DeliveryType } from "@/types";
+import type { CreateOrderPayload, DeliveryType, Order } from "@/types";
 
 const DELIVERY_FEE = 5.0;
 
@@ -25,6 +25,7 @@ export function CheckoutView() {
   const lines = useCartStore((s) => s.lines);
   const subtotal = useCartStore((s) => s.subtotal());
   const clearCart = useCartStore((s) => s.clear);
+  const removeLine = useCartStore((s) => s.removeLine);
   const user = useAuthStore((s) => s.user);
 
   const { data: addresses, loading: loadingAddresses, refetch } = useAsyncData(
@@ -37,6 +38,9 @@ export function CheckoutView() {
   const [notes, setNotes] = useState("");
   const [showNewAddress, setShowNewAddress] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [orderError, setOrderError] = useState<{ message: string; details: string[] } | null>(
+    null
+  );
 
   const deliveryFee = deliveryType === "DELIVERY" ? DELIVERY_FEE : 0;
   const total = subtotal + deliveryFee;
@@ -48,6 +52,11 @@ export function CheckoutView() {
         description="Necesitas una cuenta para confirmar tu pedido."
       />
     );
+  }
+
+  // El carrito ya se vació pero todavía estamos saliendo hacia el pago
+  if (submitting && lines.length === 0) {
+    return <LoadingState label="Abriendo Mercado Pago..." />;
   }
 
   if (lines.length === 0) {
@@ -66,6 +75,8 @@ export function CheckoutView() {
     }
 
     setSubmitting(true);
+    setOrderError(null);
+    let order: Order;
     try {
       const payload: CreateOrderPayload = {
         deliveryType,
@@ -79,22 +90,38 @@ export function CheckoutView() {
         })),
       };
 
-      const order = await ordersApi.create(payload);
-      const preference = await paymentsApi.createPreference(order.id);
-
-      clearCart();
-      toast.success("Pedido creado. Abriendo Mercado Pago...");
-
-      // Abre Mercado Pago en nueva pestaña y redirige la página actual al pedido
-      const checkoutUrl = preference.initPoint || preference.sandboxInitPoint;
-      if (checkoutUrl) {
-        window.open(checkoutUrl, "_blank", "noopener,noreferrer");
-      }
-      router.push(`/pedidos/${order.id}`);
+      order = await ordersApi.create(payload);
     } catch (err) {
-      toast.error(getApiErrorMessage(err));
-    } finally {
+      const message = getApiErrorMessage(err);
+      const details =
+        err instanceof ApiRequestError && Array.isArray(err.details)
+          ? [...new Set((err.details as { message: string }[]).map((d) => d.message))]
+          : [];
+      setOrderError({ message, details });
+      toast.error(message);
       setSubmitting(false);
+      return;
+    }
+
+    // El pedido ya existe: vaciar antes de pagar evita crear otro al reintentar
+    clearCart();
+    try {
+      const preference = await paymentsApi.createPreference(order.id);
+      const checkoutUrl = preference.initPoint || preference.sandboxInitPoint;
+      if (!checkoutUrl) throw new Error("Mercado Pago no devolvió un enlace de pago.");
+      toast.success("Pedido creado. Abriendo Mercado Pago...");
+      // Al volver atrás, el navegador puede restaurar esta página en estado "cargando"
+      window.addEventListener(
+        "pageshow",
+        (e) => e.persisted && window.location.replace(`/pedidos/${order.id}`),
+        { once: true }
+      );
+      window.location.assign(checkoutUrl);
+    } catch (err) {
+      toast.error(
+        `El pedido se creó, pero no se pudo abrir el pago: ${getApiErrorMessage(err)}`
+      );
+      router.push(`/pedidos/${order.id}`);
     }
   }
 
@@ -229,14 +256,26 @@ export function CheckoutView() {
         <div className="dash-line my-3" />
         <ul className="flex flex-col gap-2">
           {lines.map((line) => (
-            <li key={line.lineId} className="flex justify-between text-sm">
-              <span className="text-espresso/70">
+            <li key={line.lineId} className="flex justify-between gap-2 text-sm">
+              <span className="flex-1 text-espresso/70">
                 {line.quantity}× {line.productName}
                 {line.sizeLabel ? ` (${line.sizeLabel})` : ""}
               </span>
               <span className="font-mono text-espresso/80">
                 {formatMoney(lineUnitTotal(line) * line.quantity)}
               </span>
+              <button
+                type="button"
+                onClick={() => {
+                  removeLine(line.lineId);
+                  setOrderError(null);
+                }}
+                disabled={submitting}
+                aria-label="Quitar del carrito"
+                className="self-start text-espresso/40 hover:text-rojo-error disabled:opacity-40"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
             </li>
           ))}
         </ul>
@@ -256,6 +295,22 @@ export function CheckoutView() {
             {formatMoney(total)}
           </span>
         </div>
+
+        {orderError && (
+          <div
+            role="alert"
+            className="mt-4 rounded-sm border border-rojo-error bg-rojo-error/10 p-3 text-sm text-rojo-error"
+          >
+            <p>{orderError.message}</p>
+            {orderError.details.length > 0 && (
+              <ul className="mt-1 list-disc pl-4 text-xs">
+                {orderError.details.map((detail) => (
+                  <li key={detail}>{detail}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         <Button fullWidth size="lg" className="mt-5" loading={submitting} onClick={handleConfirm}>
           Pagar con Mercado Pago

@@ -10,13 +10,11 @@ import type { Role } from "@/types";
 
 const ROLE_LABEL: Record<Role, string> = {
   ADMIN: "Admin",
-  OWNER: "Owner",
   CUSTOMER: "Cliente",
 };
 
 const ROLE_STYLE: Record<Role, string> = {
   ADMIN: "bg-tueste-oscuro text-pergamino border-tueste-oscuro",
-  OWNER: "bg-oliva text-pergamino border-oliva",
   CUSTOMER: "bg-pergamino-2 text-espresso border-linea",
 };
 

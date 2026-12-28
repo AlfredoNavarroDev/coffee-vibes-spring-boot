@@ -4,6 +4,12 @@ import { ORDER_STATUS_FLOW, ORDER_STATUS_LABEL } from "@/lib/order-status";
 import type { OrderStatus } from "@/types";
 
 export function OrderTimeline({ status }: { status: OrderStatus }) {
+  if (status === "CANCELLED") {
+    return (
+      <p className="text-center text-sm font-medium text-rojo-error">Pedido cancelado</p>
+    );
+  }
+
   const currentIndex = ORDER_STATUS_FLOW.indexOf(status);
 
   return (

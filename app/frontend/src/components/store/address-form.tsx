@@ -50,7 +50,7 @@ export function AddressForm({
       const payload: AddressPayload = {
         street: values.street,
         city: values.city,
-        reference: values.reference || undefined,
+        reference: address ? values.reference ?? "" : values.reference || undefined,
         isDefault: values.isDefault,
       };
       const result = address

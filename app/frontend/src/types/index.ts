@@ -1,6 +1,6 @@
-// Tipos del dominio Coffee Vibes, calcados del schema.prisma del backend.
+// Tipos del dominio Coffee Vibes, según el contrato de la API del backend.
 
-export type Role = "CUSTOMER" | "OWNER" | "ADMIN";
+export type Role = "CUSTOMER" | "ADMIN";
 
 export interface User {
   id: number;
@@ -35,7 +35,7 @@ export interface ProductSize {
   id: number;
   productId: number;
   size: Size;
-  price: string; // Decimal viene como string desde Prisma/JSON
+  price: string; // el contrato de la API envía los montos como string
 }
 
 export interface ProductModifier {
@@ -80,7 +80,7 @@ export interface Address {
 }
 
 export type DeliveryType = "DELIVERY" | "LOCAL";
-export type OrderStatus = "PENDING" | "PAID" | "PREPARING" | "READY" | "DELIVERED";
+export type OrderStatus = "PENDING" | "PAID" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED";
 
 export interface OrderItemModifier {
   id: number;

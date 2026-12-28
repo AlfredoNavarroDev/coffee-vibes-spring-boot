@@ -13,7 +13,6 @@ import { AddressForm } from "@/components/store/address-form";
 
 const ROLE_LABEL: Record<string, string> = {
   CUSTOMER: "Cliente",
-  OWNER: "Dueño",
   ADMIN: "Administrador",
 };
 

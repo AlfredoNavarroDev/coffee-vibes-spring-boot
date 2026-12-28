@@ -24,7 +24,7 @@ export function AdminDashboard() {
     const preparing = orders.filter((o) => ["PAID", "PREPARING"].includes(o.status)).length;
     const ready = orders.filter((o) => o.status === "READY").length;
     const revenue = orders
-      .filter((o) => o.status !== "PENDING")
+      .filter((o) => o.status !== "PENDING" && o.status !== "CANCELLED")
       .reduce((sum, o) => sum + Number(o.total), 0);
     return { pending, preparing, ready, revenue, total: orders.length };
   }, [orders]);
