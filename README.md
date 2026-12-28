@@ -116,3 +116,7 @@ Esta es la tercera generación de Coffee Vibes. La versión mayor identifica la 
 | 1.x | [irds](https://github.com/AlfredoTec/irds) | Proyecto original, con vistas EJS |
 | 2.x | [coffee_vibes](https://github.com/AlfredoNavarroDev/coffee_vibes) | Express + Prisma y frontend Next.js |
 | 3.x | Este repositorio | Spring Boot con el frontend Next.js adaptado |
+
+## Autoría
+
+El backend en Spring Boot (3.x) lo desarrolló Alfredo Navarro. El frontend nació en la versión 2.x, un proyecto en equipo de Tecsup, donde lo hizo en su mayor parte [eliascardenas-hub](https://github.com/eliascardenas-hub), con aportes de otros compañeros. En esta versión, Alfredo lo adaptó al nuevo backend.
