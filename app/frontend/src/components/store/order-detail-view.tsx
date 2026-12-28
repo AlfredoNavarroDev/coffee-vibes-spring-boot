@@ -9,13 +9,11 @@ import { ordersApi } from "@/services/orders.service";
 import { paymentsApi } from "@/services/payments.service";
 import { getApiErrorMessage } from "@/lib/api-client";
 import { LoadingState, ErrorState } from "@/components/ui/states";
-import { Badge } from "@/components/ui/badge";
+import { OrderStatusBadges } from "@/components/ui/order-status-badges";
 import { Button } from "@/components/ui/button";
 import { OrderTimeline } from "@/components/store/order-timeline";
 import { formatDate, formatMoney } from "@/lib/utils";
 import {
-  ORDER_STATUS_LABEL,
-  ORDER_STATUS_STYLE,
   PAYMENT_STATUS_LABEL,
   SIZE_LABEL,
 } from "@/lib/order-status";
@@ -116,9 +114,7 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
             {formatDate(order.createdAt)}
           </h1>
         </div>
-        <Badge className={ORDER_STATUS_STYLE[order.status]}>
-          {ORDER_STATUS_LABEL[order.status]}
-        </Badge>
+        <OrderStatusBadges order={order} />
       </div>
 
       <div className="mt-8 rounded-sm border border-linea bg-pergamino p-5">
