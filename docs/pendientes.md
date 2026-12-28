@@ -2,7 +2,7 @@
 
 Registro vivo de lo que se difirió a propósito durante la migración. Se revisa al cerrar cada módulo (ver la norma en `CLAUDE.md`, sección "Pendientes"): cada ítem se valida contra el código actual, se marca como resuelto, sigue abierto o se descarta, y se agregan los nuevos que hayan surgido.
 
-**Última revisión:** 2026-12-27, tras el endurecimiento previo a producción (`3.0.0-beta.1.1`).
+**Última revisión:** 2026-12-27, tras adaptar el frontend al backend Spring (frontend `0.2.0`, backend `3.0.0-beta.1.1`).
 
 ## Cómo mantener este archivo
 
@@ -39,14 +39,15 @@ Surgidos al implementar `payments`.
 - **El límite de peticiones de `/auth/*` está en memoria y usa la dirección de la conexión.** Detrás de un proxy, y puede que detrás de Docker, todos los usuarios comparten un contador; configurar `SERVER_FORWARD_HEADERS_STRATEGY` en el despliegue. Además se pierde al reiniciar, no se comparte entre instancias, se vacía entero al llegar a 10 000 contadores, cuenta cada dirección IPv6 por separado, no envía `Retry-After` y el 429 no aparece en OpenAPI. Se asumió para una sola instancia. Tratar al desplegar.
 - **Swagger UI y el JSON de OpenAPI son públicos en `prod`.** Se mantuvo así porque producción es una demo. Decidir al desplegar.
 - **`AppProperties.Jwt.toString()` (y por tanto el de `AppProperties`) incluye el secreto del JWT.** Hoy nada lo imprime. Los de `MercadoPagoProperties` y `AdminProperties` ya lo ocultan. Tratar antes de producción.
-- **Cancelar un pedido pagado no reembolsa.** El `ADMIN` devuelve el dinero a mano en Mercado Pago. El log solo avisa (`Refund needed`) si consta un cobro aprobado: un pedido marcado `PAID` a mano no deja aviso. El frontend todavía no ofrece el botón (ver `cambios-frontend.md`).
-- **La imagen del frontend corre como root, su `.dockerignore` no excluye `.env.production*` y no fija `HOSTNAME`** (el servidor `standalone` de Next usa esa variable, que Docker rellena con el id del contenedor, así que podría no escuchar en `localhost` dentro de él). Se difirió porque tocar el frontend requiere aprobación. Tratar antes de producción.
+- **Cancelar un pedido pagado no reembolsa.** El `ADMIN` devuelve el dinero a mano en Mercado Pago. El log solo avisa (`Refund needed`) si consta un cobro aprobado: un pedido marcado `PAID` a mano no deja aviso. El panel ofrece "Cancelar pedido" y avisa de que no reembolsa, y el cliente ve "Reembolso pendiente" si el pago está aprobado; ambas cosas son solo texto.
 - **`docker compose up` completo no se ha ejecutado.** El endurecimiento se comprobó con contenedores sueltos. Probarlo antes de desplegar.
 - **Huecos en los tests del límite de peticiones:** ningún test cubre el preflight `OPTIONS`; la rama por defecto del `switch` aplica el límite de registro a cualquier otra ruta que se añada al interceptor; y las direcciones de prueba de las rutas codificadas salen de `hashCode`, así que podrían coincidir. No son fallos conocidos. Tratar al volver a tocar `auth`.
-- **El frontend todavía menciona el rol `OWNER`** (guardas de rutas, etiquetas y el tipo `Role`), que el backend no emite. El frontend no se modifica en esta migración. Tratar al probarlo contra Spring.
 - **`GoogleApiTokenVerifier` nunca ha verificado un token real de Google.** Los tests no pueden emitir uno. Probarlo con el frontend antes de `3.0.0`.
+- **El login del frontend muestra las cuentas de prueba con sus contraseñas, incluida una `ADMIN`** (`components/auth/login-form.tsx`). Por ahora sirven para probar contra la base de desarrollo. Quitar el recuadro, y no usar esas contraseñas, antes de producción.
 
 ### Calidad y robustez
+- **Detalles menores del frontend vistos al revisar la adaptación.** Los botones "Marcar" del panel no se desactivan mientras hay una cancelación en curso; el recuadro de pago del panel dice "Aprobado" en pedidos cancelados; el botón de Google sigue accesible con el teclado durante la espera tras un 429; el error del checkout se queda al cambiar el tipo de entrega o la dirección; y si el stock baja, una línea del carrito que ya no cabe se queda en 1 sin explicación. Se difirieron porque no impiden comprar ni administrar pedidos. Tratar al volver a tocar esas pantallas.
+- **No se puede editar una dirección desde el frontend:** ninguna pantalla pasa una dirección existente a `AddressForm`, así que el borrado de la referencia no tiene uso todavía. Se difirió porque añadir la pantalla es funcionalidad nueva. Tratar si se añade la edición.
 - **El listado de usuarios (`GET /users`) no tiene paginación** (sección 4 de la auditoría). Se difirió porque paginar cambia el contrato que consume el frontend y con el volumen actual no se nota. Tratar antes de producción.
 - **El listado de pedidos (`GET /orders`) no tiene paginación.** Se difirió porque paginar cambia el contrato y el panel calcula totales y filtros con la lista completa. Tratar antes de producción, junto con el frontend.
 - **`POST /orders` no tiene `Idempotency-Key`:** un reintento o un doble clic crea otro pedido y reserva más stock. El vencimiento de pedidos sin pagar ya libera el stock de los duplicados, pero solo pasado el plazo. Se difirió porque el frontend tendría que enviar la cabecera. Revisar antes de producción.
@@ -93,6 +94,8 @@ Tomadas el 2026-12-27; dejan de ser pendientes.
 
 | Ítem | Fecha | Cierre |
 |---|---|---|
+| El frontend mencionaba el rol `OWNER`, que el backend no emite | 2026-12-27 | `ca7e9f2` |
+| La imagen del frontend corría como root, su `.dockerignore` no excluía `.env.production*` y no fijaba `HOSTNAME` | 2026-12-27 | `2f9b26f` |
 | Un cliente podía abrir otro checkout con un cobro en revisión guardado; `create-preference` lo rechaza (lo que queda abierto está en "Pagos") | 2026-12-27 | `ee6453a` |
 | `MercadoPagoProperties.toString()` incluía el token y el secreto | 2026-12-27 | `058be5a` |
 | El match de orígenes CORS por prefijo aceptaba orígenes parecidos | 2026-12-27 | `058be5a` |
@@ -138,4 +141,4 @@ Tomadas el 2026-12-27; dejan de ser pendientes.
 |---|---|
 | Locking optimista (`@Version`) en productos | El cliente tendría que enviar la versión; se resolvió con lock pesimista. El otro motivo (Prisma sin columna de versión) ya no aplica: ver la decisión abierta en "Para el cut-over a producción". |
 | Cuentas que Express ya vinculó con Google conservan su contraseña | Base nueva y vacía (2026-12-26): no se migran cuentas. |
-| `seed.js` falla al crear un usuario con rol `OWNER` | Base nueva y vacía (2026-12-26): los seeds de Express ya no se ejecutan. Lo del frontend sigue abierto. |
+| `seed.js` falla al crear un usuario con rol `OWNER` | Base nueva y vacía (2026-12-26): los seeds de Express ya no se ejecutan. Lo del frontend se cerró en `ca7e9f2`. |

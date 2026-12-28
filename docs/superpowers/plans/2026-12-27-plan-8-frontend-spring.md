@@ -126,10 +126,10 @@ El error de `ordersApi.create` llega como `ApiRequestError` con `message` y, en 
 Contexto: cada `refetch` pone la vista en "Cargando" (`data` pasa a `null`), lo que reinicia los efectos. Por eso el plazo se guarda en un `ref` y solo se recarga cuando algo cambió. Leer `app/backend/.../payments/dto/VerifyResponse.java` para los nombres de campos.
 
 - [ ] `use-async-data`: `refetch` estable con `useCallback`.
-- [ ] `verifyPayment` tipa también `mpStatus?: string`.
-- [ ] Sondeo: solo con `order.status === "PENDING"` y `order.payment` presente; cada 15 s; se detiene a los 5 minutos contados desde el primer sondeo (`deadlineRef`). Recarga solo si `result.status !== payment.status`, o si hay un cobro en revisión nuevo (`status === "PENDING"`, `mpStatus` presente y aún no `inReview`).
+- [ ] `verifyPayment` tipa también `orderStatus?: string` (es el estado del cobro en Mercado Pago, no el del pedido).
+- [ ] Sondeo: solo con `order.status === "PENDING"` y `order.payment` presente; cada 15 s; se detiene a los 5 minutos contados desde el primer sondeo (`deadlineRef`). Recarga solo si `result.status !== payment.status`, o si hay un cobro en revisión nuevo (`status === "PENDING"`, `orderStatus` presente y aún no `inReview`).
 - [ ] `inReview = payment?.status === "PENDING" && !!payment.mpPaymentId`. Con `inReview`: sin botón "Pagar ahora", y el texto "Tu pago está en revisión. Te avisaremos cuando se confirme." Si `createPreference` responde "Tu pago está en revisión": `toast.info` y `refetch`.
-- [ ] "Ya pagué, verificar": `APPROVED` éxito; `PENDING` info (`message`, o "Tu pago está en revisión" si hay `mpStatus`, o el texto actual); `REJECTED` o `REFUNDED` error actual; `CANCELLED` info "El pedido está cancelado."; cualquier otro, info "El estado del pedido cambió.".
+- [ ] "Ya pagué, verificar": `APPROVED` éxito; `PENDING` info (`message`, o "Tu pago está en revisión" si hay `orderStatus`, o el texto actual); `REJECTED` o `REFUNDED` error actual; `CANCELLED` info "El pedido está cancelado."; cualquier otro, info "El estado del pedido cambió.".
 - [ ] `npm run lint`, `npm run build`. Commit: `fix(orders): poll less and show charges under review`
 
 ### Task 6: Imagen Docker del frontend

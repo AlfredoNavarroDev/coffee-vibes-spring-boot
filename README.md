@@ -2,7 +2,7 @@
 
 E-commerce de cafetería con catálogo, carrito, pedidos y pagos vía Mercado Pago.
 
-Este repositorio es la migración del backend de **Express + Prisma** a **Spring Boot**, manteniendo el mismo contrato de API para que el frontend Next.js existente siga funcionando sin cambios.
+Este repositorio es la migración del backend de **Express + Prisma** a **Spring Boot**, manteniendo el contrato de API del frontend Next.js existente, que se adaptó a las diferencias (estado `CANCELLED`, reglas de estados, límites del pedido y cobros en revisión).
 
 ## Historia del proyecto
 
@@ -12,11 +12,11 @@ Esta es la tercera generación de Coffee Vibes. La versión mayor identifica la 
 |---------|-------------|------------|
 | 1.x | [irds](https://github.com/AlfredoTec/irds) | Proyecto original, con vistas EJS |
 | 2.x | [coffee_vibes](https://github.com/AlfredoNavarroDev/coffee_vibes) | Express + Prisma y frontend Next.js |
-| 3.x | Este repositorio | Spring Boot con el mismo frontend Next.js |
+| 3.x | Este repositorio | Spring Boot con el frontend Next.js adaptado |
 
 ## Estado de la migración
 
-Versión actual del backend: `3.0.0-beta.1.1`.
+Versión actual del backend: `3.0.0-beta.1.1`; del frontend, `0.2.0`.
 
 | Etapa | Módulos | Estado |
 |-------|---------|--------|
@@ -27,7 +27,7 @@ Versión actual del backend: `3.0.0-beta.1.1`.
 | 5 | `orders`: pedidos, reserva de stock y estados | Completada |
 | 6 | `payments`: pagos con Mercado Pago, webhook y vencimiento de pedidos | Completada |
 
-La integración con Mercado Pago todavía no se ha probado contra Mercado Pago (ver `docs/pendientes.md`). El backend Express original se conserva solo como referencia de contrato: ya no es compatible con la base de datos.
+El frontend está adaptado al backend nuevo; falta probarlo en el navegador, con Google y con Mercado Pago (ver `docs/cambios-frontend.md`). La integración con Mercado Pago todavía no se ha probado contra Mercado Pago (ver `docs/pendientes.md`). El backend Express original se conserva solo como referencia de contrato: ya no es compatible con la base de datos.
 
 ## Stack
 
@@ -62,7 +62,7 @@ La integración con Mercado Pago todavía no se ha probado contra Mercado Pago (
     ├── superpowers/               # Especificaciones y planes por etapa
     ├── pendientes.md              # Deuda técnica y decisiones diferidas
     ├── auditoria-base-de-datos.md
-    └── cambios-frontend.md        # Cambios que faltan aplicar en el frontend
+    └── cambios-frontend.md        # Cambios del frontend y comprobaciones pendientes
 ```
 
 ## API
@@ -147,7 +147,7 @@ Para probar pagos, pasar además `MP_ACCESS_TOKEN` (credenciales de prueba) por 
 
 ```bash
 cd app/frontend
-cp .env.local.example .env.local
+cp .env.example .env.local
 npm install
 npm run dev
 ```
@@ -215,7 +215,7 @@ Requiere PostgreSQL 15 o superior.
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Opcionales. Crean el primer administrador si no existe ninguno (contraseña de 8 caracteres o más); definir las dos o ninguna. `ADMIN_EMAIL` debe tener el formato que exige el login (dominio con punto) o el arranque falla. Si el email ya es de un cliente, no se crea nada y se registra un aviso |
 | `ADMIN_NAME` | Nombre de ese administrador (por defecto `Admin`) |
 
-**Frontend** (`app/frontend/.env.local`, ver `.env.local.example`): `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`.
+**Frontend** (`app/frontend/.env.local`, ver `.env.example`): `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`.
 
 ## Tests
 
