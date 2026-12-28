@@ -2,7 +2,7 @@
 
 Registro vivo de lo que se difirió a propósito durante la migración. Se revisa al cerrar cada módulo (ver la norma en `CLAUDE.md`, sección "Pendientes"): cada ítem se valida contra el código actual, se marca como resuelto, sigue abierto o se descarta, y se agregan los nuevos que hayan surgido.
 
-**Última revisión:** 2026-12-27, tras adaptar el frontend al backend Spring (frontend `0.2.0`, backend `3.0.0-beta.1.1`).
+**Última revisión:** 2026-12-28, tras adaptar el frontend al backend Spring (frontend `0.2.0`, backend `3.0.0-beta.1.1`).
 
 ## Cómo mantener este archivo
 
@@ -27,7 +27,7 @@ Surgidos al implementar `payments`.
 - **La tarea de vencimiento no se puede desactivar en los tests.** No molesta hoy porque la primera pasada llega a los 5 minutos, pero una suite más larga que comparta contexto podría verse afectada. Tratar si aparece un test intermitente o al alargarse la suite.
 
 ### Para el cut-over a producción
-- **Mercado Pago probado solo en parte** (2026-12-27): la preferencia, un pago aprobado, la verificación y la firma de una notificación simulada funcionan. También funcionan el rechazo, el reintento, el cobro en revisión y el vencimiento. Falta un aviso real del webhook (tras varios pagos no llegó ninguna petición al túnel; causa sin confirmar, quizá el webhook está configurado en una aplicación distinta a la del token) y un reembolso o contracargo. Los tests usan un gateway falso.
+- **Falta probar un reembolso o contracargo de Mercado Pago.** El resto del flujo (preferencia, aprobado, rechazado, reintento, en revisión, verificación, vencimiento y aviso real del webhook) se probó con usuarios de prueba el 2026-12-27 y 28. Los tests automáticos usan un gateway falso.
 - **La tarea de vencimiento corre en todas las instancias.** Es seguro por el bloqueo de la fila, pero repite las consultas a Mercado Pago. Tratar si se despliega más de una instancia.
 - **`sslmode=require` contra Neon.** Nunca se ejercitó la conexión real; los tests usan Testcontainers sin SSL.
 - **Generar siempre un `JWT_SECRET` nuevo** (32 bytes como mínimo), sea cual sea la longitud del de Express. La base empieza vacía y los ids se reasignan: un token antiguo de Express firmado con el mismo secreto podría corresponder a una cuenta nueva, con el id y el rol que lleva el token. Se difirió porque el secreto se define al desplegar. Las sesiones existentes dejan de valer.

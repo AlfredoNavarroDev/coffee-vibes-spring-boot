@@ -176,7 +176,7 @@ El backend corre dentro del contenedor con un usuario sin privilegios y con el p
 2. Elegir el evento "Pagos" y la URL `https://<backend>/api/payments/webhook`.
 3. Copiar la clave secreta que muestra el panel en `MP_WEBHOOK_SECRET`.
 
-En local no llega ningún aviso: el botón "Ya pagué, verificar" del detalle del pedido lo cubre.
+En local los avisos solo llegan con un túnel público hacia el puerto 3000 (por ejemplo, `cloudflared tunnel --url http://localhost:3000`) y esa URL configurada en el panel; con usuarios de prueba, en la aplicación del vendedor de prueba y en modo productivo. Sin túnel, el botón "Ya pagué, verificar" del detalle del pedido lo cubre.
 
 ## Conectar una base vacía de Neon
 
