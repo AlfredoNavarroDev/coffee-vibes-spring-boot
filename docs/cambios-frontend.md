@@ -47,5 +47,6 @@ Comprobaciones pendientes.
 - **Login con Google:** probado el 2026-12-27.
 - **Pagos, probado el 2026-12-27** (usuarios de prueba, `APP_MP_SANDBOX=false`): aprobado con verificación; rechazado, reintento y aviso automático de pago confirmado; en revisión, sin permitir otro checkout; botón "Atrás" desde Mercado Pago; cancelar desde el panel un pedido pagado y uno en revisión, con el aviso de reembolso; marcar `PAID` a mano; y el vencimiento, que marcó `PAID` un pedido cobrado sin verificar, canceló el que no se pagó y conservó el que estaba en revisión. Con el enlace de sandbox, el formulario de tarjeta falló.
 - **Webhook real** (2026-12-28): configurado en la aplicación del vendedor de prueba, en modo productivo y con un túnel `cloudflared`, el aviso marcó el pedido `PAID` sin verificar a mano. En los pagos anteriores no había llegado ningún aviso.
-- **Pagos, falta:** un reembolso o contracargo hecho en Mercado Pago.
+- **Reembolso** (2026-12-28): devuelto desde Mercado Pago, el cobro pasó a `REFUNDED` con una notificación simulada desde el panel; el aviso automático no se vio llegar. El pedido siguió en `PAID`.
+- **Pagos, falta:** un contracargo y un reembolso parcial.
 - **Visto al probar:** un pedido marcado `PAID` a mano sigue mostrando el pago como "Pendiente" al cliente y en el panel.

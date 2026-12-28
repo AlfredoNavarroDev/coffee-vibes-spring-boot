@@ -8,14 +8,13 @@ import { useAsyncData } from "@/hooks/use-async-data";
 import { ordersApi } from "@/services/orders.service";
 import { getApiErrorMessage } from "@/lib/api-client";
 import { LoadingState, ErrorState } from "@/components/ui/states";
-import { Badge } from "@/components/ui/badge";
+import { OrderStatusBadges } from "@/components/ui/order-status-badges";
 import { Button } from "@/components/ui/button";
 import { OrderTimeline } from "@/components/store/order-timeline";
 import { formatDate, formatMoney } from "@/lib/utils";
 import {
   availableNextStatuses,
   ORDER_STATUS_LABEL,
-  ORDER_STATUS_STYLE,
   PAYMENT_STATUS_LABEL,
   SIZE_LABEL,
 } from "@/lib/order-status";
@@ -81,9 +80,7 @@ export function AdminOrderDetail({ orderId }: { orderId: number }) {
           </h1>
           <p className="mt-0.5 text-sm text-espresso/55">{formatDate(order.createdAt)}</p>
         </div>
-        <Badge className={ORDER_STATUS_STYLE[order.status]}>
-          {ORDER_STATUS_LABEL[order.status]}
-        </Badge>
+        <OrderStatusBadges order={order} />
       </div>
 
       <div className="mt-8 rounded-sm border border-linea bg-pergamino p-5">

@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useAsyncData } from "@/hooks/use-async-data";
 import { ordersApi } from "@/services/orders.service";
 import { LoadingState, ErrorState, EmptyState } from "@/components/ui/states";
-import { Badge } from "@/components/ui/badge";
+import { OrderStatusBadges } from "@/components/ui/order-status-badges";
 import { formatDate, formatMoney, cn } from "@/lib/utils";
-import { ORDER_STATUS_FLOW, ORDER_STATUS_LABEL, ORDER_STATUS_STYLE } from "@/lib/order-status";
+import { ORDER_STATUS_FLOW, ORDER_STATUS_LABEL } from "@/lib/order-status";
 import type { OrderStatus } from "@/types";
 
 export function AdminOrdersList() {
@@ -76,9 +76,7 @@ export function AdminOrdersList() {
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                <Badge className={ORDER_STATUS_STYLE[order.status]}>
-                  {ORDER_STATUS_LABEL[order.status]}
-                </Badge>
+                <OrderStatusBadges order={order} />
                 <span className="font-mono text-sm font-semibold text-tueste-oscuro">
                   {formatMoney(order.total)}
                 </span>

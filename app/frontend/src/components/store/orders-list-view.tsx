@@ -4,10 +4,9 @@ import Link from "next/link";
 import { useAsyncData } from "@/hooks/use-async-data";
 import { ordersApi } from "@/services/orders.service";
 import { LoadingState, ErrorState, EmptyState } from "@/components/ui/states";
-import { Badge } from "@/components/ui/badge";
+import { OrderStatusBadges } from "@/components/ui/order-status-badges";
 import { ButtonLink } from "@/components/ui/button";
 import { formatDate, formatMoney } from "@/lib/utils";
-import { ORDER_STATUS_LABEL, ORDER_STATUS_STYLE } from "@/lib/order-status";
 import { ChevronRight, Package } from "lucide-react";
 
 export function OrdersListView() {
@@ -50,9 +49,7 @@ export function OrdersListView() {
           </div>
 
           <div className="flex items-center gap-4">
-            <Badge className={ORDER_STATUS_STYLE[order.status]}>
-              {ORDER_STATUS_LABEL[order.status]}
-            </Badge>
+            <OrderStatusBadges order={order} />
             <span className="font-mono text-sm font-semibold text-tueste-oscuro">
               {formatMoney(order.total)}
             </span>
