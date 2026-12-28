@@ -16,7 +16,7 @@ Esta es la tercera generación de Coffee Vibes. La versión mayor identifica la 
 
 ## Estado de la migración
 
-Versión actual del backend: `3.0.0`; del frontend, `0.2.0`.
+Versión actual del backend: `3.0.0`; del frontend, `1.0.0`.
 
 | Etapa | Módulos | Estado |
 |-------|---------|--------|
