@@ -64,17 +64,7 @@ Abre `http://localhost:3001`.
 
 ## Cuentas de prueba
 
-La pantalla de login las muestra. El backend no las crea: hay que registrarlas
-en la base de desarrollo, y la segunda necesita el rol `ADMIN` (por ejemplo,
-con `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el primer arranque).
-
-| Rol      | Email                     | Password  |
-|----------|---------------------------|-----------|
-| Cliente  | cliente@test.com          | test123   |
-| Admin    | admin@coffeevibes.com     | admin123  |
-
-Inicia sesión como `admin` para ver el enlace **Panel** en el header y acceder
-a `/admin`. No uses estas cuentas en producción.
+No hay cuentas precargadas: registra un cliente desde la aplicación. El administrador se crea con `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el backend.
 
 ## Flujo de pago (Mercado Pago)
 

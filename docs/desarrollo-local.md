@@ -57,8 +57,6 @@ npm install
 npm run dev
 ```
 
-> El recuadro de cuentas de prueba de la pantalla de login corresponde a una base de desarrollo concreta: el catálogo de ejemplo no crea usuarios. En una base nueva, registrar un cliente desde la aplicación y usar el administrador del paso 2.
-
 ## Opción B: Docker Compose
 
 Compose levanta backend y frontend, pero **no incluye PostgreSQL**: la base de datos debe existir (por ejemplo, en Neon).

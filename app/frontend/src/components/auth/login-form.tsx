@@ -13,7 +13,7 @@ import { getApiErrorMessage } from "@/lib/api-client";
 import { useCooldown } from "@/hooks/use-cooldown";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Coffee, Sparkles } from "lucide-react";
+import { Coffee } from "lucide-react";
 
 declare global {
   interface Window {
@@ -203,17 +203,6 @@ export function LoginForm() {
           Regístrate
         </Link>
       </p>
-
-      <div className="mt-5 rounded-3xl border border-tueste/15 bg-pergamino/65 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
-        <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-espresso/45">
-          <Sparkles className="h-3.5 w-3.5 text-miel" />
-          Cuentas de prueba
-        </p>
-        <ul className="mt-1.5 grid gap-1 text-xs text-espresso/58">
-          <li>cliente@test.com / test123</li>
-          <li>admin@coffeevibes.com / admin123</li>
-        </ul>
-      </div>
     </div>
   );
 }
