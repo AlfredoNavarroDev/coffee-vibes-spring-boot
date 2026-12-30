@@ -73,7 +73,7 @@ app/
 
 ## Inicio rápido
 
-Requiere JDK 21, Node.js 20+ y Docker.
+Requiere JDK 21, Node.js 22.18 o superior y Docker.
 
 ```bash
 # 1. Base de datos
