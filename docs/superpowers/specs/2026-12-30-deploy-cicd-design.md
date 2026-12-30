@@ -59,7 +59,7 @@ La protección de `main` (exigir los tres checks) la activa el usuario en GitHub
 
 ## Cambios en el código
 
-1. **Quitar el recuadro "Cuentas de prueba"** de `components/auth/login-form.tsx`, la tabla equivalente del README y la nota de `docs/desarrollo-local.md`. El administrador de producción usa una contraseña nueva y no se publica.
+1. **Quitar el recuadro "Cuentas de prueba"** de `components/auth/login-form.tsx`, la tabla equivalente de `app/frontend/README.md` y la nota de `docs/desarrollo-local.md`. El administrador de producción usa una contraseña nueva y no se publica.
 2. **Aviso de arranque en frío** en `lib/api-client.ts`: si una petición tarda más de 5 segundos, se muestra un único aviso ("El servidor está despertando, puede tardar un minuto") que se cierra cuando no queda ninguna petición lenta, haya respondido bien o con error. No se añade ningún ping periódico.
 3. **Versiones:** backend `3.0.1` (`pom.xml` y `OpenApiConfig.java`), frontend `1.1.0`.
 4. **Documentación:** `README.md` (enlaces, Swagger, cómo registrarse y pagar en modo prueba), `docs/desarrollo-local.md` si cambia algo del arranque local, `CLAUDE.md` (el despliegue deja de estar fuera de alcance) y `docs/pendientes.md`.
