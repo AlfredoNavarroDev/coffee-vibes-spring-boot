@@ -2,7 +2,7 @@
 
 Registro vivo de lo que se difirió a propósito durante la migración. Se revisa al cerrar cada módulo (ver la norma en `CLAUDE.md`, sección "Pendientes"): cada ítem se valida contra el código actual, se marca como resuelto, sigue abierto o se descarta, y se agregan los nuevos que hayan surgido.
 
-**Última revisión:** 2026-12-28, tras probar un reembolso desde Mercado Pago (frontend `1.0.1`, backend `3.0.0`).
+**Última revisión:** 2026-12-30, al preparar el despliegue y el CI (frontend `1.1.0`, backend `3.0.1`; todavía sin desplegar).
 
 ## Cómo mantener este archivo
 
@@ -31,19 +31,20 @@ Surgidos al implementar `payments`.
 - **Un pedido `PAID` con el cobro `REFUNDED` se puede seguir avanzando** ("En preparación", "Listo", "Entregado"): la etiqueta "Reembolsado" lo destaca (frontend `1.0.1`), pero nada lo impide. Se vio al probar el reembolso (2026-12-28). Es coherente con la decisión de no automatizar reembolsos; tratar al volver a tocar el panel.
 - **La tarea de vencimiento corre en todas las instancias.** Es seguro por el bloqueo de la fila, pero repite las consultas a Mercado Pago. Tratar si se despliega más de una instancia.
 - **`sslmode=require` contra Neon.** Nunca se ejercitó la conexión real; los tests usan Testcontainers sin SSL.
-- **Generar siempre un `JWT_SECRET` nuevo** (32 bytes como mínimo), sea cual sea la longitud del de Express. La base empieza vacía y los ids se reasignan: un token antiguo de Express firmado con el mismo secreto podría corresponder a una cuenta nueva, con el id y el rol que lleva el token. Se difirió porque el secreto se define al desplegar. Las sesiones existentes dejan de valer.
+- **Generar siempre un `JWT_SECRET` nuevo** (32 bytes como mínimo), sea cual sea la longitud del de Express. La base empieza vacía y los ids se reasignan: un token antiguo de Express firmado con el mismo secreto podría corresponder a una cuenta nueva, con el id y el rol que lleva el token. Se difirió porque el secreto se define al desplegar. Las sesiones existentes dejan de valer. **Preparado:** `render.yaml` lo genera (`generateValue: true`); cerrar tras el despliegue.
 - **El JWT de quien pre-registró un email sigue valiendo después de que Google vincule la cuenta**, hasta que expira (24 h por defecto). Revocarlo exige una columna nueva; con el esquema en Flyway ya es posible añadirla en una migración. Decidir antes del cut-over.
 - **Locking optimista (`@Version`) en productos.** Se descartó cuando el esquema era de Prisma. Ahora una migración Flyway puede añadir la columna, pero el cliente tendría que enviar la versión y eso cambia el contrato. Hoy se usa lock pesimista. Decidir si merece la pena antes de producción.
 - **Una coincidencia por email sobrescribe un `googleId` distinto que la cuenta ya tuviera** (igual que Express). Rechazarlo es una decisión de producto, por eso no se cambió. Decidir antes de producción.
 - **`/auth/*` no tiene refresh tokens.** El JWT dura 24 h y no se puede revocar. Decidido (2026-12-27): implementarlos en `3.1.0`, después de publicar `3.0.0`. Requiere una migración de Flyway para la tabla de tokens, los endpoints `/auth/refresh` y `/auth/logout`, un token de acceso corto y cambios en el frontend.
-- **El límite de peticiones de `/auth/*` está en memoria y usa la dirección de la conexión.** Detrás de un proxy, y puede que detrás de Docker, todos los usuarios comparten un contador; configurar `SERVER_FORWARD_HEADERS_STRATEGY` en el despliegue. Además se pierde al reiniciar, no se comparte entre instancias, se vacía entero al llegar a 10 000 contadores, cuenta cada dirección IPv6 por separado, no envía `Retry-After` y el 429 no aparece en OpenAPI. Se asumió para una sola instancia. Tratar al desplegar.
-- **Swagger UI y el JSON de OpenAPI son públicos en `prod`.** Se mantuvo así porque producción es una demo. Decidir al desplegar.
+- **El límite de peticiones de `/auth/*` está en memoria y usa la dirección de la conexión.** Detrás de un proxy, y puede que detrás de Docker, todos los usuarios comparten un contador; `render.yaml` ya define `SERVER_FORWARD_HEADERS_STRATEGY=native`; queda comprobar al desplegar que llega la IP real del cliente. Además se pierde al reiniciar, no se comparte entre instancias, se vacía entero al llegar a 10 000 contadores, cuenta cada dirección IPv6 por separado, no envía `Retry-After` y el 429 no aparece en OpenAPI. Se asumió para una sola instancia. Tratar al desplegar.
 - **`AppProperties.Jwt.toString()` (y por tanto el de `AppProperties`) incluye el secreto del JWT.** Hoy nada lo imprime. Los de `MercadoPagoProperties` y `AdminProperties` ya lo ocultan. Tratar antes de producción.
+- **El CI no verifica `render.yaml` y Vercel despliega sin esperar a los checks;** depende de la protección de `main`. Tratar si se publica algo roto.
+- **Los nombres de campo de `render.yaml`** (sobre todo si `dockerfilePath` y `dockerContext` son relativos a `rootDir`) no se han contrastado con la documentación de Render. Se difirió porque aún no hay despliegue. Confirmar en el primer despliegue.
 - **Cancelar un pedido pagado no reembolsa.** El `ADMIN` devuelve el dinero a mano en Mercado Pago. El log solo avisa (`Refund needed`) si consta un cobro aprobado: un pedido marcado `PAID` a mano no deja aviso. El panel ofrece "Cancelar pedido" y avisa de que no reembolsa, y el cliente ve "Reembolso pendiente" si el pago está aprobado; ambas cosas son solo texto.
 - **Huecos en los tests del límite de peticiones:** ningún test cubre el preflight `OPTIONS`; la rama por defecto del `switch` aplica el límite de registro a cualquier otra ruta que se añada al interceptor; y las direcciones de prueba de las rutas codificadas salen de `hashCode`, así que podrían coincidir. No son fallos conocidos. Tratar al volver a tocar `auth`.
-- **El login del frontend muestra las cuentas de prueba con sus contraseñas, incluida una `ADMIN`** (`components/auth/login-form.tsx`). Por ahora sirven para probar contra la base de desarrollo. Quitar el recuadro, y no usar esas contraseñas, antes de producción.
 
 ### Calidad y robustez
+- **El aviso de arranque en frío puede desaparecer si se vuelve a mostrar unos 200 ms después de cerrarse.** Es cosmético; se vio al revisar el cambio. Tratar al volver a tocar ese aviso.
 - **Detalles menores del frontend vistos al revisar la adaptación.** Los botones "Marcar" del panel no se desactivan mientras hay una cancelación en curso; el recuadro de pago del panel dice "Aprobado" en pedidos cancelados; el botón de Google sigue accesible con el teclado durante la espera tras un 429; el error del checkout se queda al cambiar el tipo de entrega o la dirección; y si el stock baja, una línea del carrito que ya no cabe se queda en 1 sin explicación. Se difirieron porque no impiden comprar ni administrar pedidos. Tratar al volver a tocar esas pantallas.
 - **Un pedido marcado `PAID` a mano muestra el pago como "Pendiente"** al cliente y en el panel, porque el cambio de estado no toca el cobro. Se vio al probar los pagos (2026-12-27). Tratar al volver a tocar esas pantallas.
 - **No se puede editar una dirección desde el frontend:** ninguna pantalla pasa una dirección existente a `AddressForm`, así que el borrado de la referencia no tiene uso todavía. Se difirió porque añadir la pantalla es funcionalidad nueva. Tratar si se añade la edición.
@@ -88,11 +89,13 @@ Tomadas el 2026-12-27; dejan de ser pendientes.
 - **Los reembolsos y contracargos no se automatizan.** Un segundo cobro aprobado solo se ve en el panel de Mercado Pago y, si llega el aviso del webhook (o se lee mientras el pedido sigue en `PENDING`), en el log; la verificación y el vencimiento no consultan pedidos que ya salieron de `PENDING`. Un reembolso o contracargo no cambia el pedido, solo se registra en el log, y un contracargo que se gana sigue como `REFUNDED`.
 - **La verificación de email y la recuperación de contraseña quedan fuera del alcance.**
 - **El catálogo de ejemplo (`db/seed`) se sigue cargando en producción,** porque producción es una demo.
+- **Swagger UI queda público en la demo** (2026-12-30).
 
 ## Resueltos
 
 | Ítem | Fecha | Cierre |
 |---|---|---|
+| El login del frontend mostraba las cuentas de prueba con sus contraseñas, incluida una `ADMIN`; se quitó el recuadro | 2026-12-30 | `97ad37d` |
 | `.env` no lo lee `spring-boot:run`: la forma de cargarlo está documentada en `docs/desarrollo-local.md` | 2026-12-28 | `de5f873` |
 | Un reembolso no se distinguía del estado "Pagado" y seguía sumando en "Ingresos confirmados" | 2026-12-28 | `c5ed2e9` |
 | `GoogleApiTokenVerifier` no había verificado un token real de Google; el login con Google funciona desde el frontend | 2026-12-27 | Prueba manual |

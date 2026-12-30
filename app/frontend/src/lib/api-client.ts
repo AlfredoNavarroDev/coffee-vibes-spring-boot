@@ -1,5 +1,18 @@
 import axios, { AxiosError } from "axios";
 import type { ApiError } from "@/types";
+import { toast } from "sonner";
+import { createSlowNotice } from "./slow-notice";
+
+declare module "axios" {
+  interface InternalAxiosRequestConfig {
+    slowDone?: () => void;
+  }
+}
+
+const trackSlow = createSlowNotice(
+  () => toast.loading("El servidor está despertando, puede tardar un minuto.", { id: "cold-start" }),
+  () => toast.dismiss("cold-start")
+);
 
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api";
@@ -18,6 +31,7 @@ api.interceptors.request.use((config) => {
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    config.slowDone = trackSlow();
   }
   return config;
 });
@@ -51,8 +65,12 @@ export function getApiErrorMessage(err: unknown): string {
 }
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    response.config.slowDone?.();
+    return response;
+  },
   (error: AxiosError<ApiError>) => {
+    error.config?.slowDone?.();
     const data = error.response?.data;
     const message = data?.error?.message || "Ocurrió un error inesperado.";
     const code = data?.error?.code || "UNKNOWN_ERROR";

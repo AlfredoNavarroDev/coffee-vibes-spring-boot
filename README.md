@@ -3,6 +3,7 @@
 E-commerce de una cafetería: catálogo, carrito, pedidos con reserva de stock, pagos con Mercado Pago y panel de administración.
 
 ![Java](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4-6DB33F) ![Next.js](https://img.shields.io/badge/Next.js-16-black) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15%2B-4169E1)
+[![CI](https://github.com/AlfredoNavarroDev/coffee-vibes-spring-boot/actions/workflows/ci.yml/badge.svg)](https://github.com/AlfredoNavarroDev/coffee-vibes-spring-boot/actions/workflows/ci.yml)
 
 El backend se migró de **Express + Prisma** a **Spring Boot** conservando el contrato de API que consume el frontend Next.js, con un esquema de base de datos propio.
 
@@ -72,7 +73,7 @@ app/
 
 ## Inicio rápido
 
-Requiere JDK 21, Node.js 20+ y Docker.
+Requiere JDK 21, Node.js 22.18 o superior y Docker.
 
 ```bash
 # 1. Base de datos
@@ -95,6 +96,7 @@ El catálogo de ejemplo se carga solo. Docker Compose, el administrador, Neon, G
 | Documento | Contenido |
 |-----------|-----------|
 | [Desarrollo local](docs/desarrollo-local.md) | Cómo levantar el proyecto y conectar los servicios |
+| [Despliegue](docs/despliegue.md) | Neon, Render y Vercel, y el CI de GitHub Actions |
 | [API y reglas de negocio](docs/api.md) | Rutas, permisos, errores, pedidos y pagos |
 | [Pendientes](docs/pendientes.md) | Deuda técnica y decisiones diferidas |
 | [Auditoría de base de datos](docs/auditoria-base-de-datos.md) | Revisión del esquema |
@@ -103,7 +105,7 @@ El catálogo de ejemplo se carga solo. Docker Compose, el administrador, Neon, G
 
 ## Estado
 
-Migración completada. Backend `3.0.0`, frontend `1.0.1`. El proyecto no está desplegado a producción; antes de hacerlo hay que revisar los [pendientes](docs/pendientes.md).
+Migración completada. Backend `3.0.1`, frontend `1.1.0`, con CI en GitHub Actions y despliegue preparado para Render, Vercel y Neon ([guía](docs/despliegue.md)). Todavía no está desplegado; antes de hacerlo hay que revisar los [pendientes](docs/pendientes.md).
 
 Siguiente versión prevista, `3.1.0`: refresh tokens y cierre de sesión en el servidor.
 

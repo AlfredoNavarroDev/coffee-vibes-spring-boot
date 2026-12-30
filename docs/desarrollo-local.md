@@ -7,7 +7,7 @@ Guía para correr Coffee Vibes en una máquina de desarrollo y conectarlo a Post
 | Herramienta | Para qué |
 |-------------|----------|
 | JDK 21 | Backend |
-| Node.js 20 o superior | Frontend |
+| Node.js 22.18 o superior | Frontend |
 | Docker | PostgreSQL local, Docker Compose y tests (Testcontainers) |
 | `cloudflared` (opcional) | Recibir en local el webhook de Mercado Pago |
 
@@ -56,8 +56,6 @@ cp .env.example .env.local
 npm install
 npm run dev
 ```
-
-> El recuadro de cuentas de prueba de la pantalla de login corresponde a una base de desarrollo concreta: el catálogo de ejemplo no crea usuarios. En una base nueva, registrar un cliente desde la aplicación y usar el administrador del paso 2.
 
 ## Opción B: Docker Compose
 
@@ -176,6 +174,7 @@ La URL del túnel cambia cada vez que se arranca, así que hay que actualizarla 
 |----------|-----|
 | `NEXT_PUBLIC_API_URL` | URL de la API (por defecto `http://localhost:3000/api`) |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | ID de cliente de OAuth de Google |
+| `NEXT_PUBLIC_SITE_URL` | URL pública del frontend, para `sitemap.xml` y `robots.txt` (por defecto `http://localhost:3001`) |
 
 ## Tests
 
