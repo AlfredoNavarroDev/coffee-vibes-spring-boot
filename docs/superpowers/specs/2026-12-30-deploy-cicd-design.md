@@ -24,20 +24,20 @@ Alternativas descartadas: Render de pago (unos 7 USD al mes) y Google Cloud Run 
 - `healthCheckPath: /api/health`.
 - `autoDeployTrigger: checksPass`.
 - `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=70`, para los 512 MB de la instancia.
-- `APP_MP_SANDBOX=true` y `SERVER_FORWARD_HEADERS_STRATEGY=native`.
-- Los secretos con `sync: false`, de modo que sus valores se escriben en el panel y nunca en el repositorio: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `GOOGLE_CLIENT_ID`, `CORS_ORIGIN`, `FRONTEND_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` y `ADMIN_NAME`.
+- `APP_MP_SANDBOX=false` y `SERVER_FORWARD_HEADERS_STRATEGY=native`. El modo prueba lo dan las credenciales del vendedor de prueba; con `true` se usa el enlace de sandbox, en el que el formulario de tarjeta falló (`docs/desarrollo-local.md`).
+- Los secretos con `sync: false`, de modo que sus valores se escriben en el panel y nunca en el repositorio: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `GOOGLE_CLIENT_ID`, `CORS_ORIGIN`, `FRONTEND_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` y `ADMIN_NAME`.
 
-`DB_URL` usa la conexión directa de Neon (host sin `-pooler`) con `sslmode=require`, porque Flyway migra al arrancar. `JWT_SECRET` es nuevo, de 32 bytes como mínimo.
+`DB_URL` usa la conexión directa de Neon (host sin `-pooler`) con `sslmode=require`, porque Flyway migra al arrancar. `JWT_SECRET` lo genera Render (`generateValue: true`).
 
 El puerto no necesita cambios: la aplicación ya lee `PORT`. La región se fija al crear el servicio y después no se puede cambiar.
 
 ### Frontend en Vercel
 
-Variables `NEXT_PUBLIC_API_URL` (URL de Render terminada en `/api`) y `NEXT_PUBLIC_GOOGLE_CLIENT_ID`. Vercel despliega `main` desde Git sin esperar al CI; por eso `main` debe exigir los checks antes del merge.
+Variables `NEXT_PUBLIC_API_URL` (URL de Render terminada en `/api`) `NEXT_PUBLIC_GOOGLE_CLIENT_ID` y `NEXT_PUBLIC_SITE_URL` (la usan `robots.ts` y `sitemap.ts`). Vercel despliega `main` desde Git sin esperar al CI; por eso `main` debe exigir los checks antes del merge.
 
 ### Servicios externos
 
-- Mercado Pago: credenciales de prueba y webhook apuntando a `https://<servicio>.onrender.com/api/payments/webhook`.
+- Mercado Pago: credenciales del vendedor de prueba y webhook apuntando a `https://<servicio>.onrender.com/api/payments/webhook`.
 - Google: añadir el dominio de Vercel a los orígenes autorizados del cliente.
 - `CORS_ORIGIN` y `FRONTEND_URL`: el dominio de producción de Vercel.
 
@@ -59,7 +59,7 @@ La protección de `main` (exigir los tres checks) la activa el usuario en GitHub
 
 ## Cambios en el código
 
-1. **Quitar el recuadro "Cuentas de prueba"** de `components/auth/login-form.tsx`. El administrador de producción usa una contraseña nueva y no se publica.
+1. **Quitar el recuadro "Cuentas de prueba"** de `components/auth/login-form.tsx`, la tabla equivalente del README y la nota de `docs/desarrollo-local.md`. El administrador de producción usa una contraseña nueva y no se publica.
 2. **Aviso de arranque en frío** en `lib/api-client.ts`: si una petición tarda más de 5 segundos, se muestra un único aviso ("El servidor está despertando, puede tardar un minuto") que se cierra cuando no queda ninguna petición lenta, haya respondido bien o con error. No se añade ningún ping periódico.
 3. **Versiones:** backend `3.0.1` (`pom.xml` y `OpenApiConfig.java`), frontend `1.1.0`.
 4. **Documentación:** `README.md` (enlaces, Swagger, cómo registrarse y pagar en modo prueba), `docs/desarrollo-local.md` si cambia algo del arranque local, `CLAUDE.md` (el despliegue deja de estar fuera de alcance) y `docs/pendientes.md`.
