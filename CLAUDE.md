@@ -52,7 +52,7 @@ Postgres en Neon, sobre una base **nueva y vacía**. El esquema es de Spring y s
 5. **orders** — Plan 6 (`2026-12-26-plan-6-orders.md`): pedidos, stock y estados. **Listo.**
 6. **payments** — Plan 7 (`2026-12-26-plan-7-payments.md`): preferencias de Mercado Pago, verificación, webhook firmado y vencimiento de pedidos. **Listo.**
 
-Fuera de alcance por ahora: despliegue a producción.
+Despliegue (preparado, todavía sin desplegar): Render (backend, `render.yaml`), Vercel (frontend) y Neon; CI en `.github/workflows/ci.yml`. Guía en `docs/despliegue.md`.
 
 ## Convenciones
 
@@ -79,7 +79,7 @@ SemVer: PATCH = corrección de bug; MINOR = funcionalidad compatible; MAJOR = ca
 
 Backend durante la migración (la `3.0.0` es la tercera generación: `irds` fue la 1.x y el Express la 2.x, aunque su `package.json` diga `1.0.0`): `3.0.0-alpha.1` catalog, `alpha.2` users + auth, `alpha.2.1` esquema con Flyway, `alpha.3` addresses, `alpha.4` orders, `3.0.0-beta.1` payments, `3.0.0` cuando todo esté probado con el frontend. Correcciones dentro de una etapa ya cerrada suben un sufijo (`3.0.0-alpha.1.1`).
 
-El frontend se versiona aparte (hoy `1.0.1`) y solo sube si se modifica.
+El frontend se versiona aparte (hoy `1.1.0`) y solo sube si se modifica.
 
 ## README
 
