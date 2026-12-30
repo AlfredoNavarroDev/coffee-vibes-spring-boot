@@ -62,7 +62,7 @@ npm run dev
 
 Abre `http://localhost:3001`.
 
-## Cuentas de prueba
+## Cuentas
 
 No hay cuentas precargadas: registra un cliente desde la aplicación. El administrador se crea con `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el backend.
 
