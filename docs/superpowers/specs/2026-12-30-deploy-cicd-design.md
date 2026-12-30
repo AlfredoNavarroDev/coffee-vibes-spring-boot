@@ -47,7 +47,7 @@ Un solo workflow, `.github/workflows/ci.yml`, en cada pull request y en cada pus
 
 | Trabajo | Pasos |
 |---|---|
-| `backend` | JDK 21 (Temurin) con caché de Maven; `./mvnw -B verify` en `app/backend`. Testcontainers usa el Docker del runner `ubuntu-latest`. |
+| `backend` | JDK 21 (Temurin) con caché de Maven; `./mvnw -B verify` en `app/backend`. Testcontainers usa el Docker del runner `ubuntu-latest`. Hoy `mvnw` está en git sin permiso de ejecución (`100644`): se marca como ejecutable. |
 | `frontend` | Node 22 con caché de npm; `npm ci`, `npm run lint`, `npm run build` en `app/frontend`. |
 | `docker` | `docker build app/backend`, sin publicar la imagen. |
 
