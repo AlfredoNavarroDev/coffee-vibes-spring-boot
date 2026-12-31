@@ -2,7 +2,7 @@
 
 Registro vivo de lo que se difirió a propósito durante la migración. Se revisa al cerrar cada módulo (ver la norma en `CLAUDE.md`, sección "Pendientes"): cada ítem se valida contra el código actual, se marca como resuelto, sigue abierto o se descarta, y se agregan los nuevos que hayan surgido.
 
-**Última revisión:** 2026-12-30, al preparar el despliegue y el CI (frontend `1.1.0`, backend `3.0.1`; todavía sin desplegar).
+**Última revisión:** 2026-12-31, tras el primer despliegue (frontend `1.1.0`, backend `3.0.2`).
 
 ## Cómo mantener este archivo
 
@@ -30,8 +30,6 @@ Surgidos al implementar `payments`.
 - **Falta ver llegar solo el aviso de un reembolso, y probar un contracargo y un reembolso parcial.** El 2026-12-28 se devolvió un cobro completo desde Mercado Pago: el aviso automático no había actualizado el cobro unos 7 minutos después; con una notificación simulada desde el panel, el backend leyó el cobro, lo marcó `REFUNDED`, registró el aviso y dejó el pedido en `PAID`. Un contracargo no se sabe provocar con usuarios de prueba. Según el código, un reembolso parcial dejaría el cobro en `APPROVED` sin aviso. El resto del flujo se probó con usuarios de prueba el 2026-12-27 y 28. Revisar antes de producción.
 - **Un pedido `PAID` con el cobro `REFUNDED` se puede seguir avanzando** ("En preparación", "Listo", "Entregado"): la etiqueta "Reembolsado" lo destaca (frontend `1.0.1`), pero nada lo impide. Se vio al probar el reembolso (2026-12-28). Es coherente con la decisión de no automatizar reembolsos; tratar al volver a tocar el panel.
 - **La tarea de vencimiento corre en todas las instancias.** Es seguro por el bloqueo de la fila, pero repite las consultas a Mercado Pago. Tratar si se despliega más de una instancia.
-- **`sslmode=require` contra Neon.** Nunca se ejercitó la conexión real; los tests usan Testcontainers sin SSL.
-- **Generar siempre un `JWT_SECRET` nuevo** (32 bytes como mínimo), sea cual sea la longitud del de Express. La base empieza vacía y los ids se reasignan: un token antiguo de Express firmado con el mismo secreto podría corresponder a una cuenta nueva, con el id y el rol que lleva el token. Se difirió porque el secreto se define al desplegar. Las sesiones existentes dejan de valer. **Preparado:** `render.yaml` lo genera (`generateValue: true`); cerrar tras el despliegue.
 - **El JWT de quien pre-registró un email sigue valiendo después de que Google vincule la cuenta**, hasta que expira (24 h por defecto). Revocarlo exige una columna nueva; con el esquema en Flyway ya es posible añadirla en una migración. Decidir antes del cut-over.
 - **Locking optimista (`@Version`) en productos.** Se descartó cuando el esquema era de Prisma. Ahora una migración Flyway puede añadir la columna, pero el cliente tendría que enviar la versión y eso cambia el contrato. Hoy se usa lock pesimista. Decidir si merece la pena antes de producción.
 - **Una coincidencia por email sobrescribe un `googleId` distinto que la cuenta ya tuviera** (igual que Express). Rechazarlo es una decisión de producto, por eso no se cambió. Decidir antes de producción.
@@ -39,9 +37,16 @@ Surgidos al implementar `payments`.
 - **El límite de peticiones de `/auth/*` está en memoria y usa la dirección de la conexión.** Detrás de un proxy, y puede que detrás de Docker, todos los usuarios comparten un contador; `render.yaml` ya define `SERVER_FORWARD_HEADERS_STRATEGY=native`; queda comprobar al desplegar que llega la IP real del cliente. Además se pierde al reiniciar, no se comparte entre instancias, se vacía entero al llegar a 10 000 contadores, cuenta cada dirección IPv6 por separado, no envía `Retry-After` y el 429 no aparece en OpenAPI. Se asumió para una sola instancia. Tratar al desplegar.
 - **`AppProperties.Jwt.toString()` (y por tanto el de `AppProperties`) incluye el secreto del JWT.** Hoy nada lo imprime. Los de `MercadoPagoProperties` y `AdminProperties` ya lo ocultan. Tratar antes de producción.
 - **El CI no verifica `render.yaml` y Vercel despliega sin esperar a los checks;** depende de la protección de `main`. Tratar si se publica algo roto.
-- **Los nombres de campo de `render.yaml`** (sobre todo si `dockerfilePath` y `dockerContext` son relativos a `rootDir`) no se han contrastado con la documentación de Render. Se difirió porque aún no hay despliegue. Confirmar en el primer despliegue.
 - **Cancelar un pedido pagado no reembolsa.** El `ADMIN` devuelve el dinero a mano en Mercado Pago. El log solo avisa (`Refund needed`) si consta un cobro aprobado: un pedido marcado `PAID` a mano no deja aviso. El panel ofrece "Cancelar pedido" y avisa de que no reembolsa, y el cliente ve "Reembolso pendiente" si el pago está aprobado; ambas cosas son solo texto.
 - **Huecos en los tests del límite de peticiones:** ningún test cubre el preflight `OPTIONS`; la rama por defecto del `switch` aplica el límite de registro a cualquier otra ruta que se añada al interceptor; y las direcciones de prueba de las rutas codificadas salen de `hashCode`, así que podrían coincidir. No son fallos conocidos. Tratar al volver a tocar `auth`.
+
+### Demo desplegada
+Surgidos en el primer despliegue (2026-12-31).
+
+- **El arranque en frío tarda unos 3 minutos** (la aplicación tardó 155 s en arrancar en Render free). Además, la base está en `sa-east-1` y el backend en Virginia, lo que añade latencia. Se asumió por usar planes gratuitos; el README lo avisa. Tratar si molesta a quien visita la demo.
+- **Un visitante no puede completar el pago sin un comprador de prueba propio.** Se decidió no publicar credenciales. Revisar si la demo debe poder pagarse sin cuenta de Mercado Pago.
+- **Spring Security crea un usuario en memoria y escribe su contraseña en el log al arrancar.** No se configura login básico ni de formulario, así que no da acceso, pero ensucia el log. Tratar al volver a tocar la seguridad.
+- **Un webhook correcto o con firma inválida no deja ninguna línea en el log,** lo que dificultó diagnosticar la configuración. Tratar al volver a tocar `payments`.
 
 ### Calidad y robustez
 - **El aviso de arranque en frío puede desaparecer si se vuelve a mostrar unos 200 ms después de cerrarse.** Es cosmético; se vio al revisar el cambio. Tratar al volver a tocar ese aviso.
@@ -95,6 +100,10 @@ Tomadas el 2026-12-27; dejan de ser pendientes.
 
 | Ítem | Fecha | Cierre |
 |---|---|---|
+| Los nombres de campo de `render.yaml` sin contrastar: el blueprint construyó y desplegó | 2026-12-31 | Primer despliegue |
+| `JWT_SECRET` nuevo en producción: lo generó `render.yaml` | 2026-12-31 | Primer despliegue |
+| La conexión `sslmode=require` contra Neon no se había ejercitado | 2026-12-31 | Primer despliegue |
+| Dos imágenes del catálogo de ejemplo respondían 404 | 2026-12-31 | Migración `V3` del seed, rama `feat/demo-readme` |
 | El login del frontend mostraba las cuentas de prueba con sus contraseñas, incluida una `ADMIN`; se quitó el recuadro | 2026-12-30 | `97ad37d` |
 | `.env` no lo lee `spring-boot:run`: la forma de cargarlo está documentada en `docs/desarrollo-local.md` | 2026-12-28 | `de5f873` |
 | Un reembolso no se distinguía del estado "Pagado" y seguía sumando en "Ingresos confirmados" | 2026-12-28 | `c5ed2e9` |
