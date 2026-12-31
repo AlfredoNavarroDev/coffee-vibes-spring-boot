@@ -123,7 +123,7 @@ El catálogo de ejemplo se carga solo. Docker Compose, el administrador, Neon, G
 
 ## Estado
 
-Migración completada. Backend `3.0.2`, frontend `1.1.0`, con CI en GitHub Actions y [demo desplegada](#demo) en Render, Vercel y Neon ([guía](docs/despliegue.md)). Lo que queda por hacer está en los [pendientes](docs/pendientes.md).
+Migración completada. Backend `3.0.2`, frontend `1.1.1`, con CI en GitHub Actions y [demo desplegada](#demo) en Render, Vercel y Neon ([guía](docs/despliegue.md)). Lo que queda por hacer está en los [pendientes](docs/pendientes.md).
 
 Siguiente versión prevista, `3.1.0`: refresh tokens y cierre de sesión en el servidor.
 

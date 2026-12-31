@@ -7,7 +7,7 @@ import { useCartStore, lineMax, lineUnitTotal, lineTotal } from "@/store/cart.st
 import { useAuthStore } from "@/store/auth.store";
 import { formatMoney } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/states";
+import { EmptyState, LoadingState } from "@/components/ui/states";
 
 const DELIVERY_FEE_PREVIEW = 5.0;
 
@@ -18,6 +18,10 @@ export function CartView() {
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const subtotal = useCartStore((s) => s.subtotal());
   const user = useAuthStore((s) => s.user);
+  const isHydrated = useAuthStore((s) => s.isHydrated);
+
+  // El HTML inicial no conoce el carrito guardado en el navegador
+  if (!isHydrated) return <LoadingState label="Cargando tu carrito..." />;
 
   if (lines.length === 0) {
     return (

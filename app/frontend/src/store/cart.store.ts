@@ -44,7 +44,6 @@ interface CartState {
   removeLine: (lineId: string) => void;
   updateQuantity: (lineId: string, quantity: number) => void;
   clear: () => void;
-  totalItems: () => number;
   subtotal: () => number;
 }
 
@@ -132,8 +131,6 @@ export const useCartStore = create<CartState>()(
         })),
 
       clear: () => set({ lines: [] }),
-
-      totalItems: () => get().lines.reduce((sum, l) => sum + l.quantity, 0),
 
       subtotal: () => get().lines.reduce((sum, l) => sum + lineTotal(l), 0),
     }),

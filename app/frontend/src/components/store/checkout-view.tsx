@@ -27,6 +27,7 @@ export function CheckoutView() {
   const clearCart = useCartStore((s) => s.clear);
   const removeLine = useCartStore((s) => s.removeLine);
   const user = useAuthStore((s) => s.user);
+  const isHydrated = useAuthStore((s) => s.isHydrated);
 
   const { data: addresses, loading: loadingAddresses, refetch } = useAsyncData(
     () => addressesApi.list(),
@@ -44,6 +45,9 @@ export function CheckoutView() {
 
   const deliveryFee = deliveryType === "DELIVERY" ? DELIVERY_FEE : 0;
   const total = subtotal + deliveryFee;
+
+  // El HTML inicial no conoce la sesión ni el carrito guardados en el navegador
+  if (!isHydrated) return <LoadingState label="Cargando tu pedido..." />;
 
   if (!user) {
     return (
