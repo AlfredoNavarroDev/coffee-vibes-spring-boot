@@ -34,7 +34,7 @@ Surgidos al implementar `payments`.
 - **Locking optimista (`@Version`) en productos.** Se descartó cuando el esquema era de Prisma. Ahora una migración Flyway puede añadir la columna, pero el cliente tendría que enviar la versión y eso cambia el contrato. Hoy se usa lock pesimista. Decidir si merece la pena antes de producción.
 - **Una coincidencia por email sobrescribe un `googleId` distinto que la cuenta ya tuviera** (igual que Express). Rechazarlo es una decisión de producto, por eso no se cambió. Decidir antes de producción.
 - **`/auth/*` no tiene refresh tokens.** El JWT dura 24 h y no se puede revocar. Decidido (2026-12-27): implementarlos en `3.1.0`, después de publicar `3.0.0`. Requiere una migración de Flyway para la tabla de tokens, los endpoints `/auth/refresh` y `/auth/logout`, un token de acceso corto y cambios en el frontend.
-- **El límite de peticiones de `/auth/*` está en memoria y usa la dirección de la conexión.** Detrás de un proxy, y puede que detrás de Docker, todos los usuarios comparten un contador; `render.yaml` ya define `SERVER_FORWARD_HEADERS_STRATEGY=native`; queda comprobar al desplegar que llega la IP real del cliente. Además se pierde al reiniciar, no se comparte entre instancias, se vacía entero al llegar a 10 000 contadores, cuenta cada dirección IPv6 por separado, no envía `Retry-After` y el 429 no aparece en OpenAPI. Se asumió para una sola instancia. Tratar al desplegar.
+- **El límite de peticiones de `/auth/*` está en memoria y usa la dirección de la conexión.** Detrás de un proxy, y puede que detrás de Docker, todos los usuarios comparten un contador; en Render se resuelve con `SERVER_FORWARD_HEADERS_STRATEGY=native` (comprobado, ver "Resueltos"). Además se pierde al reiniciar, no se comparte entre instancias, se vacía entero al llegar a 10 000 contadores, cuenta cada dirección IPv6 por separado, no envía `Retry-After` y el 429 no aparece en OpenAPI. Se asumió para una sola instancia. Tratar si se despliega más de una.
 - **`AppProperties.Jwt.toString()` (y por tanto el de `AppProperties`) incluye el secreto del JWT.** Hoy nada lo imprime. Los de `MercadoPagoProperties` y `AdminProperties` ya lo ocultan. Tratar antes de producción.
 - **El CI no verifica `render.yaml` y Vercel despliega sin esperar a los checks;** depende de la protección de `main`. Tratar si se publica algo roto.
 - **Cancelar un pedido pagado no reembolsa.** El `ADMIN` devuelve el dinero a mano en Mercado Pago. El log solo avisa (`Refund needed`) si consta un cobro aprobado: un pedido marcado `PAID` a mano no deja aviso. El panel ofrece "Cancelar pedido" y avisa de que no reembolsa, y el cliente ve "Reembolso pendiente" si el pago está aprobado; ambas cosas son solo texto.
@@ -100,6 +100,7 @@ Tomadas el 2026-12-27; dejan de ser pendientes.
 
 | Ítem | Fecha | Cierre |
 |---|---|---|
+| El límite de peticiones recibe la IP real de cada visitante detrás del proxy de Render: tras bloquear una red, otra (datos móviles) seguía entrando | 2026-12-31 | Prueba manual en la demo |
 | Los nombres de campo de `render.yaml` sin contrastar: el blueprint construyó y desplegó | 2026-12-31 | Primer despliegue |
 | `JWT_SECRET` nuevo en producción: lo generó `render.yaml` | 2026-12-31 | Primer despliegue |
 | La conexión `sslmode=require` contra Neon no se había ejercitado | 2026-12-31 | Primer despliegue |
