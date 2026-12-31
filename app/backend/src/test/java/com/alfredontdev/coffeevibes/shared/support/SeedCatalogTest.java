@@ -36,4 +36,12 @@ class SeedCatalogTest {
                 from "ProductSize" s join "Product" p on p."id" = s."productId" where p."name" = 'Espresso'
                 """, String.class)).isEqualTo("8.00,10.00,12.00");
     }
+
+    @Test
+    void sampleImagesDoNotUseTheRemovedPhotos() {
+        assertThat(jdbc.queryForObject("""
+                select count(*) from "Product"
+                where "imageUrl" like '%photo-1514432324607%' or "imageUrl" like '%photo-1525803377221%'
+                """, Integer.class)).isZero();
+    }
 }
