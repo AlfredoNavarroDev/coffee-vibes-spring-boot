@@ -19,7 +19,8 @@ export function StoreHeader() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
-  const totalItems = useCartStore((s) => s.totalItems());
+  // Desde `s.lines`, no con un método que use get(): al hidratar daría el carrito guardado, distinto del HTML inicial
+  const totalItems = useCartStore((s) => s.lines.reduce((sum, l) => sum + l.quantity, 0));
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const isHome = pathname === "/";
