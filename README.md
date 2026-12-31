@@ -7,6 +7,24 @@ E-commerce de una cafetería: catálogo, carrito, pedidos con reserva de stock, 
 
 El backend se migró de **Express + Prisma** a **Spring Boot** conservando el contrato de API que consume el frontend Next.js, con un esquema de base de datos propio.
 
+## Demo
+
+- **Tienda:** <https://coffee-vibes-spring-boot.vercel.app>
+- **Swagger UI:** <https://coffee-vibes-api.onrender.com/api/api-docs>
+
+> El backend usa el plan gratuito de Render y se duerme tras un rato sin uso. La primera visita puede tardar **unos 3 minutos** en responder; la tienda muestra un aviso mientras espera.
+
+**Recorrido:** regístrate con un email cualquiera, añade productos al carrito, crea una dirección y haz el pedido.
+
+**Pago (modo prueba, no se cobra dinero):** Mercado Pago pide iniciar sesión con un **comprador de prueba**, que solo puede crear el titular de una cuenta de Mercado Pago en su panel de desarrolladores (Cuentas de prueba, país Perú). Este repositorio no publica credenciales. Ya en el checkout, usa una [tarjeta de prueba](https://www.mercadopago.com.pe/developers/es/docs/your-integrations/test/cards), con titular `APRO` y documento "Otro" `123456789`:
+
+| Tarjeta | Número | CVV | Vence |
+|---------|--------|-----|-------|
+| Mastercard | `5031 7557 3453 0604` | `123` | `11/30` |
+| Visa | `4009 1753 3280 6176` | `123` | `11/30` |
+
+El panel de administrador no es público.
+
 ## Funcionalidades
 
 **Cliente**
@@ -105,7 +123,7 @@ El catálogo de ejemplo se carga solo. Docker Compose, el administrador, Neon, G
 
 ## Estado
 
-Migración completada. Backend `3.0.1`, frontend `1.1.0`, con CI en GitHub Actions y despliegue preparado para Render, Vercel y Neon ([guía](docs/despliegue.md)). Todavía no está desplegado; antes de hacerlo hay que revisar los [pendientes](docs/pendientes.md).
+Migración completada. Backend `3.0.2`, frontend `1.1.0`, con CI en GitHub Actions y [demo desplegada](#demo) en Render, Vercel y Neon ([guía](docs/despliegue.md)). Lo que queda por hacer está en los [pendientes](docs/pendientes.md).
 
 Siguiente versión prevista, `3.1.0`: refresh tokens y cierre de sesión en el servidor.
 

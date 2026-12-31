@@ -52,7 +52,7 @@ Postgres en Neon, sobre una base **nueva y vacía**. El esquema es de Spring y s
 5. **orders** — Plan 6 (`2026-12-26-plan-6-orders.md`): pedidos, stock y estados. **Listo.**
 6. **payments** — Plan 7 (`2026-12-26-plan-7-payments.md`): preferencias de Mercado Pago, verificación, webhook firmado y vencimiento de pedidos. **Listo.**
 
-Despliegue (preparado, todavía sin desplegar): Render (backend, `render.yaml`), Vercel (frontend) y Neon; CI en `.github/workflows/ci.yml`. Guía en `docs/despliegue.md`.
+Desplegado (2026-12-31): Render (backend, `render.yaml`), Vercel (frontend) y Neon; URL de la demo en el README. CI en `.github/workflows/ci.yml`. Guía en `docs/despliegue.md`.
 
 ## Convenciones
 
