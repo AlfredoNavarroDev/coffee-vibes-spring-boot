@@ -2,7 +2,7 @@
 
 Registro vivo de lo que se difirió a propósito durante la migración. Se revisa al cerrar cada módulo (ver la norma en `CLAUDE.md`, sección "Pendientes"): cada ítem se valida contra el código actual, se marca como resuelto, sigue abierto o se descarta, y se agregan los nuevos que hayan surgido.
 
-**Última revisión:** 2026-12-31, tras el primer despliegue (frontend `1.1.0`, backend `3.0.2`).
+**Última revisión:** 2026-12-31, tras corregir la sesión y las dependencias del frontend (frontend `1.1.1`, backend `3.0.2`).
 
 ## Cómo mantener este archivo
 
@@ -100,6 +100,10 @@ Tomadas el 2026-12-27; dejan de ser pendientes.
 
 | Ítem | Fecha | Cierre |
 |---|---|---|
+| El frontend cerraba la sesión ante cualquier fallo de red o del servidor; ahora solo si `/auth/me` responde 401 o 404 | 2026-12-31 | Rama `fix/frontend-session-and-deps` |
+| El HTML inicial de todas las páginas solo traía el indicador de carga | 2026-12-31 | Rama `fix/frontend-session-and-deps` |
+| `next.config.ts` permitía optimizar imágenes de cualquier dominio | 2026-12-31 | Rama `fix/frontend-session-and-deps` |
+| Next.js, axios, zod y dependencias indirectas tenían avisos de seguridad (`npm audit`) | 2026-12-31 | Rama `fix/frontend-session-and-deps` |
 | El límite de peticiones recibe la IP real de cada visitante detrás del proxy de Render: tras bloquear una red, otra (datos móviles) seguía entrando | 2026-12-31 | Prueba manual en la demo |
 | Los nombres de campo de `render.yaml` sin contrastar: el blueprint construyó y desplegó | 2026-12-31 | Primer despliegue |
 | `JWT_SECRET` nuevo en producción: lo generó `render.yaml` | 2026-12-31 | Primer despliegue |
